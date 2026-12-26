@@ -33,10 +33,10 @@ jobs:
           test -x bin/speckit-pipeline
           test -x install.sh
           test -x test/run-tests.sh
-          test -f templates/codex/SKILL.md
-          test -f templates/claude/SKILL.md
-          test -f templates/qoder/SKILL.md
-          test -f templates/cursor/SKILL.md
+          test -f templates/codex/SKILL.md.template
+          test -f templates/claude/SKILL.md.template
+          test -f templates/qoder/SKILL.md.template
+          test -f templates/cursor/SKILL.md.template
 
       - name: Validate skill frontmatter
         run: |
@@ -62,6 +62,7 @@ jobs:
       - name: Run shell tests
         run: |
           bash test/run-tests.sh
+          python3 -B test/discovery.py
 
       - name: Verify delivery with Spec Kit 1.5.1
         run: |

@@ -3,9 +3,9 @@ name: speckit-pipeline
 description: Run one Spec Kit feature from a request through planning, code, tests and convergence in this session. Use for end-to-end implementation, explicit planning-only work, or resuming an interrupted feature.
 ---
 
-# Speckit Pipeline
+# Spec Kit Pipeline
 
-Run in Codex with adapter `codex`.
+Run in Codex with adapter `codex`. When `.specify/pipeline/` exists, always use that project’s core and runner. Read the project `.agents/skills/speckit-pipeline/SKILL.md` as instructions for its execution checkpoints if present. Do not invoke the skill recursively or start a second run.
 
 Before doing any feature work:
 

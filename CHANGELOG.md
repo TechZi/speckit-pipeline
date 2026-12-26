@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog, and repository releases follow Semantic Versioning.
 
+## [0.5.1] - 2026-12-26
+
+- Package host wrappers as non-discoverable templates and install matching Spec Kit Pipeline metadata for the shared Codex and Antigravity entry.
+- Add a global Codex installer with backups, legacy template checks and path-specific deduplication for named projects. Keep Qoder independent.
+- Keep the 0.5.0 state schema and check pending UI metadata in doctor.
+
 ## [0.5.0] - 2026-12-26
 
 - Record artifact layers, host and local inputs when starting or resuming a feature.
