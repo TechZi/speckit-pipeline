@@ -51,7 +51,7 @@ It does not run `specify init`, `specify integration switch`, or mutate `.specif
 
 ## Install
 
-v0.4.0 uses Bash scripts and supports macOS/Linux.
+v0.5.0 uses Bash and Python 3.9+ and supports macOS/Linux.
 
 Choose one host. Use Spec Kit integration `codex` for Codex, `qodercli` for Qoder or `agy` for Antigravity. Use `--tool agy` (alias `antigravity`) for Antigravity. Codex and Antigravity share one .agents entry. Keep one official set of skills in that directory. Avoid forcing a second official integration into it. The pipeline reads the files directly when command syntax differs and maps command references in memory.
 
@@ -73,7 +73,7 @@ curl -fsSL https://raw.githubusercontent.com/TechZi/speckit-pipeline/main/instal
 To install from a specific branch or tag, set `SPECKIT_PIPELINE_REF`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/TechZi/speckit-pipeline/main/install.sh | SPECKIT_PIPELINE_REF=v0.4.0 bash -s -- --tool codex --project /path/to/project
+curl -fsSL https://raw.githubusercontent.com/TechZi/speckit-pipeline/main/install.sh | SPECKIT_PIPELINE_REF=v0.5.0 bash -s -- --tool codex --project /path/to/project
 ```
 
 `--project` defaults to the current directory.
@@ -151,9 +151,26 @@ The pipeline is intentionally narrow: one feature, one stage order, one set of g
 
 The pipeline pauses instead of continuing when prerequisites are missing, ambiguity blocks planning, artifacts conflict, the feature needs to be split, or verification fails and cannot be repaired confidently.
 
+## Delivery evidence
+
+The host runs the official skills in one session and calls `python3 -B .specify/pipeline/run.py` from the repository root. The runner persists stage results, executes the requested checks, and validates the saved state before accepting a clean convergence review. See [the execution loop](core/pipeline.md) for the exact commands. The installer and runner do not launch AI clients.
+
+- `start` and `resume` record effective artifact layers when supported, with a file fallback. Resolve missing prerequisites before continuing. Resume preserves earlier evidence and custom state fields.
+- `verify` accepts command arguments directly, with `:::` between checks. Keep credentials out of arguments and review notes. Exit codes, commands, source fingerprints and timestamps are saved locally. No command is replayed from saved state.
+- Source coverage includes Git tracked and non-ignored untracked files, file modes and symlink targets. Without Git metadata, the runner scans the project excluding dependency, cache and build directories listed in run.py. The state and log files are excluded. Keep generated outputs ignored. Verification does not attest ignored inputs, external services or test quality. Review those separately.
+- Convergence requires checked tasks with explicit IDs such as `- [x] T001 ...`, current passing evidence and a recorded review. A new task invalidates the previous check. Repeated identical findings pause for diagnosis. The host remains responsible for checking the acceptance criteria and interpreting contract changes.
+
+### Live host acceptance test
+
+Create a disposable Git project per host with Spec Kit 1.5.1, using the matching integration and this checkout's installer. Invoke the installed pipeline once inside each host. Use this same request in each project.
+
+> Add a Python 3 standard library module name_check.py with valid_name(value). Return True for strings of 1 to 50 Unicode code points inclusive, and False otherwise. Count spaces unchanged. Include unittest cases for lengths 0, 1, 50, 51, Unicode and None. Run python3 -B -m unittest discover. Deliver through clean convergence.
+
+Review the generated code and tests, then run `python3 -B test/accept-host.py HOST PROJECT` from the pipeline repository. HOST is codex, qoder or agy. The checker runs that project's tests and exercises 381 additional inputs. It checks recorded host identity, task completion and a current verification snapshot. A successful CLI process exit alone is insufficient. Use the host's normal approval controls, with permission to write the fixture and run the project scripts and tests. Never point this test at an untrusted project.
+
 ## State and Handoff
 
-Use `SPECIFY_FEATURE_DIRECTORY` when set. Otherwise read `feature_directory` from `.specify/feature.json` relative to the project root. Older projects can use `specs/<feature>` when the feature is clear. Pipeline v0.4.0 migrates older state to `0.4.0` on resume and keeps these files beside `spec.md`.
+Use `SPECIFY_FEATURE_DIRECTORY` when set. Otherwise read `feature_directory` from `.specify/feature.json` relative to the project root. Older projects can use `specs/<feature>` when the feature is clear. Pipeline v0.5.0 migrates older state to `0.5.0` on resume and keeps these files beside `spec.md`.
 
 ```text
 <feature_directory>/.speckit-pipeline-state.json
@@ -205,6 +222,9 @@ Safety rules:
   state-schema.json
   handoff.md
   next-stage.sh
+  project.py
+  run.py
+  gating-rules.md
   owners/  # codex and/or agy
   config.json
 
@@ -229,6 +249,8 @@ Use `doctor` when you want to confirm that a target project is ready to run the 
 `doctor` is read-only. It checks `.specify`, shared pipeline files, installed pipeline wrappers, and the official Spec Kit stage artifacts for every installed wrapper. It checks `specify`, `clarify`, `plan`, `checklist`, `tasks`, `analyze`, `implement`, and `converge`.
 
 The command prints `ok:` lines for files it finds and `missing:` lines for prerequisites that are absent. A missing stage artifact usually means the underlying official Spec Kit integration for that tool has not been installed in the project yet. Spec Kit 1.5.1 uses `qodercli` for Qoder and `cursor-agent` for Cursor. Use `--tool qoder` and `--tool cursor` with this installer. Qoder prefers `.qoder/skills/speckit-{stage}/SKILL.md` (`/speckit-{stage}`) and falls back per stage to `.qoder/commands/speckit.{stage}.md` (`/speckit.{stage}`).
+
+Doctor inspects installed versions, manifest findings, stage names and pending upgrades. Install and upgrade return 2 for unresolved .new files. Review these before continuing. Filesystem failures return nonzero.
 
 ## Upgrade
 
@@ -263,6 +285,7 @@ bin/speckit-pipeline uninstall --tool qoder --project /path/to/project
 - `install.sh`: GitHub bootstrap installer
 - `references/gating-rules.md`: gate definitions and completion criteria
 - `test/run-tests.sh`: shell integration tests
+- `python3 -B test/delivery.py` exercises independent Codex, Qoder and Antigravity projects with deterministic fixture content, real Python checks, stale evidence, resumed work and convergence.
 - `python3 test/state-schema.py` checks completion and resume states with the Python `jsonschema` package.
 - `bash test/spec-kit-integration.sh` checks all five integrations in temporary projects using the installed Specify CLI (tested with 1.5.1) and Python 3. The tests use scripted outcomes and sample tasks. They do not launch AI sessions.
 
@@ -278,7 +301,7 @@ This project is licensed under the Apache License 2.0. See `LICENSE`.
 
 ### 安装
 
-v0.4.0 使用 Bash，支持 macOS/Linux。
+v0.5.0 使用 Bash 和 Python 3.9+，支持 macOS/Linux。
 
 ```bash
 ./bin/speckit-pipeline install --tool all --project /path/to/project
@@ -384,9 +407,17 @@ flowchart TD
 
 `verify` 由 Pipeline 内部执行，记录仓库要求的检查命令和结果，无需单独安装同名 Skill。
 
+### 交付校验
+
+当前工具从项目根目录调用 `python3 -B .specify/pipeline/run.py`，自动记录进度、执行检查并核对完成条件。具体命令见 [执行流程](core/pipeline.md)。运行环境为 macOS 或 Linux，需要 Bash、Python 3.9+ 标准库和项目原有的验证工具。
+
+- 每轮记录实际命令、退出码、执行时间、宿主和源码摘要。参数和备注会写入本地文件，请勿传入凭据。
+- Git 项目检查受版本控制和未忽略的新文件。无 Git 项目跳过依赖、构建和缓存目录。状态与日志不计入摘要。被忽略的输入、外部服务和测试覆盖质量仍需单独确认。
+- 任务列表需使用带编号的勾选项。修改代码后旧结果失效，追加任务后重新实现与验证，重复发现同一遗漏时暂停。工具负责对照业务目标、字段约束与测试记录进行最终审查。
+
 ### 状态与交接
 
-优先使用 `SPECIFY_FEATURE_DIRECTORY`，未设置时以项目根目录为基准读取 `.specify/feature.json` 中的 `feature_directory`。旧项目缺少该字段且功能明确时，沿用 `specs/<feature>`。恢复旧任务时会迁移到 `0.4.0` 状态格式，以下文件与 `spec.md` 同目录。
+优先使用 `SPECIFY_FEATURE_DIRECTORY`，未设置时以项目根目录为基准读取 `.specify/feature.json` 中的 `feature_directory`。旧项目缺少该字段且功能明确时，沿用 `specs/<feature>`。恢复旧任务时会迁移到 `0.5.0` 状态格式，以下文件与 `spec.md` 同目录。
 
 ```text
 <feature_directory>/.speckit-pipeline-state.json
@@ -422,6 +453,8 @@ bin/speckit-pipeline uninstall --tool qoder --project /path/to/project
 ```
 
 `doctor` 用于在开始或恢复一个 feature 前确认目标项目是否已经具备运行 pipeline 的前置条件。安装新 wrapper、切换工具、升级目标项目里的 Spec Kit，或者排查 “missing prerequisite” 这类暂停时，都应该先运行它。
+
+安装和升级遇到未合并的 .new 文件返回 2，写入失败返回非零。请先核对并合并差异。
 
 `doctor` 是只读检查。它会检查 `.specify`、共享 pipeline 文件、已安装 pipeline wrapper，以及每个已安装 wrapper 对应的官方 Spec Kit 阶段产物，覆盖 `specify`、`clarify`、`plan`、`checklist`、`tasks`、`analyze`、`implement`、`converge`。输出里的 `ok:` 表示文件存在，`missing:` 表示缺少前置条件。缺少阶段产物通常说明该工具的官方 Spec Kit integration 还没有装进目标项目。Spec Kit 1.5.1 中，Qoder 和 Cursor 的集成名分别为 `qodercli` 和 `cursor-agent`，本安装器仍使用 `--tool qoder` 和 `--tool cursor`。Qoder 优先使用 `.qoder/skills/speckit-{stage}/SKILL.md`（`/speckit-{stage}`），对应阶段缺失时回退到 `.qoder/commands/speckit.{stage}.md`（`/speckit.{stage}`）。
 

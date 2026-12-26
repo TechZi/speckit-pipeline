@@ -77,6 +77,12 @@ PY
     printf 'echo %s\n' "$tool" > name.sh
     [ "$(route implement passed)" = verify ]
     [ "$(verify)" = converge ]
+    if [ "$tool" = qoder ]; then
+      printf -- '---\nname: invalid\n---\n' > .qoder/skills/speckit-implement/SKILL.md
+      if "$CLI" doctor >drift.out; then exit 1; fi
+      grep -q 'modified managed files' drift.out
+      grep -q 'invalid skill name' drift.out
+    fi
     echo "PASS: $tool"
   )
 done

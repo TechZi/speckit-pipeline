@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="0.4.0"
+VERSION="0.5.0"
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 REPO_ROOT="$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)"
 
@@ -65,7 +65,7 @@ case "$tool" in
   *) fail "unsupported tool: $tool" ;;
 esac
 
-core_files="pipeline.md adapters.json state-schema.json handoff.md next-stage.sh"
+core_files="pipeline.md adapters.json state-schema.json handoff.md next-stage.sh project.py run.py gating-rules.md"
 tools="codex agy claude qoder cursor"
 owners="$project/.specify/pipeline/owners"
 
@@ -79,30 +79,25 @@ entry_for_tool() {
   esac
 }
 
-stage_artifact_for_tool() {
-  case "$1:$2" in
-    codex:*|agy:*) printf '.agents/skills/speckit-%s/SKILL.md' "$2" ;;
-    claude:*) printf '.claude/skills/speckit-%s/SKILL.md' "$2" ;;
-    qoder:*)
-      skill=".qoder/skills/speckit-$2/SKILL.md"
-      legacy=".qoder/commands/speckit.$2.md"
-      if [ ! -f "$project/$skill" ] && [ -f "$project/$legacy" ]; then
-        printf '%s' "$legacy"
-      else
-        printf '%s' "$skill"
-      fi
-      ;;
-    cursor:*) printf '.cursor/skills/speckit-%s/SKILL.md' "$2" ;;
-    *) fail "unsupported tool/stage: $1/$2" ;;
-  esac
-}
+pending=0
 
 copy_file_safe() {
   src="$1"
   dst="$2"
   mkdir -p "$(dirname -- "$dst")"
+  for target in "$dst" "$dst.new"; do
+    if [ -L "$target" ] || { [ -e "$target" ] && [ ! -f "$target" ]; }; then fail "invalid destination: $target"; fi
+  done
   if [ -f "$dst" ]; then
     if cmp -s "$src" "$dst"; then
+      if [ -f "$dst.new" ]; then
+        if [ "$force" = 1 ] || cmp -s "$dst" "$dst.new"; then
+          rm -f "$dst.new"
+        else
+          pending=2
+          info "conflict: review $dst.new"
+        fi
+      fi
       info "unchanged: ${dst#$project/}"
       return 0
     fi
@@ -112,9 +107,14 @@ copy_file_safe() {
       info "overwritten: ${dst#$project/}"
       return 0
     fi
-    cp "$src" "$dst.new"
-    info "conflict: ${dst#$project/} differs; wrote ${dst#$project/}.new"
-    return 2
+    if [ ! -e "$dst.new" ]; then
+      cp "$src" "$dst.new"
+    elif ! cmp -s "$src" "$dst.new"; then
+      info "pending: $dst.new is from a different update, merge or move it and retry"
+    fi
+    info "conflict: ${dst#$project/} differs; review ${dst#$project/}.new"
+    pending=2
+    return 0
   fi
   cp "$src" "$dst"
   info "created: ${dst#$project/}"
@@ -122,9 +122,10 @@ copy_file_safe() {
 
 install_core() {
   mkdir -p "$project/.specify/pipeline"
-  rc=0
   for f in $core_files; do
-    copy_file_safe "$REPO_ROOT/core/$f" "$project/.specify/pipeline/$f" || rc=$?
+    source_file="$REPO_ROOT/core/$f"
+    if [ "$f" = gating-rules.md ]; then source_file="$REPO_ROOT/references/$f"; fi
+    copy_file_safe "$source_file" "$project/.specify/pipeline/$f"
   done
   config="$project/.specify/pipeline/config.json"
   tmp="$(mktemp)"
@@ -135,9 +136,8 @@ install_core() {
   "preferNativeInvocation": true
 }
 EOF
-  copy_file_safe "$tmp" "$config" || rc=$?
+  copy_file_safe "$tmp" "$config"
   rm -f "$tmp"
-  return "$rc"
 }
 
 install_tool() {
@@ -170,20 +170,20 @@ installed_tools() {
 
 cmd_install() {
   [ -n "$tool" ] || fail "install requires --tool"
-  install_core || true
+  install_core
   if [ "$tool" = "all" ]; then
-    for t in $tools; do install_tool "$t" || true; done
+    for t in $tools; do install_tool "$t"; done
   else
-    install_tool "$tool" || true
+    install_tool "$tool"
   fi
 }
 
 cmd_upgrade() {
-  install_core || true
+  install_core
   found="0"
   for t in $(installed_tools); do
     found="1"
-    install_tool "$t" || true
+    install_tool "$t"
   done
   [ "$found" = "1" ] || info "no installed wrappers found; run install --tool <tool> first"
 }
@@ -212,69 +212,7 @@ cmd_uninstall() {
 }
 
 cmd_doctor() {
-  status=0
-  if [ -d "$project/.specify" ]; then
-    info "ok: .specify exists"
-  else
-    info "missing: .specify (run official specify init first)"
-    status=1
-  fi
-  if [ -d "$project/.specify/pipeline" ]; then
-    info "ok: .specify/pipeline exists"
-  else
-    info "missing: .specify/pipeline (run speckit-pipeline install)"
-    status=1
-  fi
-  for f in $core_files; do
-    if [ -f "$project/.specify/pipeline/$f" ]; then
-      info "ok: .specify/pipeline/$f"
-    else
-      info "missing: .specify/pipeline/$f"
-      status=1
-    fi
-  done
-  installed="$(installed_tools | tr '\n' ' ')"
-  if [ -n "$installed" ]; then
-    info "installed wrappers: $installed"
-  else
-    info "missing: no speckit-pipeline wrappers installed"
-    status=1
-  fi
-  for t in $(installed_tools); do
-    case "$t" in
-      codex|agy)
-        wrapper="$project/$(entry_for_tool "$t")"
-        if ! grep -Fq 'host: codex or agy' "$wrapper" ||
-           ! grep -Fq '"agy"' "$project/.specify/pipeline/adapters.json"; then
-          info "incompatible: shared Codex/Antigravity entry or adapters (review upgrade .new files)"
-          status=1
-        fi
-        if [ "$t" = agy ]; then
-          info 'agy: /speckit-{stage} (read shared artifacts for foreign syntax)'
-        else
-          info 'codex: $speckit-{stage} (read shared artifacts for foreign syntax)'
-        fi
-        ;;
-    esac
-    for stage in specify clarify plan checklist tasks analyze implement converge; do
-      path="$(stage_artifact_for_tool "$t" "$stage")"
-      if [ -s "$project/$path" ] && [ -r "$project/$path" ]; then
-        info "ok: $t stage artifact $path"
-        case "$t" in
-          codex) pattern='/' ;;
-          agy) pattern='[$]' ;;
-          *) continue ;;
-        esac
-        if grep -Eq '(^|[[:space:]`])'"$pattern"'speckit-[[:alpha:]]' "$project/$path"; then
-          info "fallback: $t read $path and map command references to host syntax"
-        fi
-      else
-        info "missing: $t stage artifact $path"
-        status=1
-      fi
-    done
-  done
-  return "$status"
+  python3 -B "$REPO_ROOT/core/project.py" "$project" "$VERSION" "$core_files" $(installed_tools)
 }
 
 case "$cmd" in
@@ -286,3 +224,4 @@ case "$cmd" in
   --version|version) printf '%s\n' "$VERSION" ;;
   *) fail "unknown command: $cmd" ;;
 esac
+exit "$pending"

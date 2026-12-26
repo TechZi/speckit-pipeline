@@ -188,7 +188,7 @@ Verification should include what is relevant for the repository, such as:
 - smoke tests
 - end-to-end checks
 
-If the repository has explicit validation scripts, use them.
+If the repository has explicit validation scripts, use them. Run the required commands with run.py verify and compare each acceptance criterion against implementation tasks, code and actual tests. Where data-model.md declares a constrained field, cite its Entity.field definition and review boundary cases. A stale snapshot, open task or missing review prevents full delivery.
 
 ## 5. Assumptions policy
 

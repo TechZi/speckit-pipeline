@@ -13,7 +13,7 @@ Before doing any feature work:
 2. Read `core/adapters.json` or `.specify/pipeline/adapters.json`.
 3. Read `core/state-schema.json` or `.specify/pipeline/state-schema.json`.
 4. Read `core/handoff.md` or `.specify/pipeline/handoff.md`.
-5. Keep executing in this tool through verification and clean convergence unless planning-only was requested or a real blocker remains. Follow the shared pipeline rules.
+5. Use the mandatory run.py loop in pipeline.md for state, verification and completion. Keep executing in this tool through verification and clean convergence unless planning-only was requested or a real blocker remains. Follow the shared pipeline rules.
 
 If the shared core files are missing in a target project, ask the user to run `speckit-pipeline install --tool codex` from the `speckit-pipeline` repository.
 

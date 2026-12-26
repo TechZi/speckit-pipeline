@@ -12,6 +12,12 @@ assert_file() { [ -f "$1" ] || fail "expected file: $1"; }
 assert_no_file() { [ ! -e "$1" ] || fail "expected no file: $1"; }
 assert_contains() { grep -Fq "$2" "$1" || fail "expected $1 to contain $2"; }
 
+expect_conflict() {
+  rc=0
+  "$@" >"$TMP_ROOT/output" || rc=$?
+  [ "$rc" = 2 ] || fail "expected conflict status 2, got $rc"
+}
+
 make_project() {
   dir="$TMP_ROOT/$1"
   mkdir -p "$dir/.specify" "$dir/specs/001-demo"
@@ -41,7 +47,7 @@ add_codex_artifacts "$p"
 "$CLI" install --tool codex --project "$p" >"$TMP_ROOT/output"
 assert_file "$p/.agents/skills/speckit-pipeline/SKILL.md"
 assert_file "$p/.specify/pipeline/pipeline.md"
-assert_contains "$p/.specify/pipeline/config.json" '"version": "0.4.0"'
+assert_contains "$p/.specify/pipeline/config.json" '"version": "0.5.0"'
 "$CLI" doctor --project "$p" >"$TMP_ROOT/output"
 
 p="$(make_project antigravity)"
@@ -74,7 +80,7 @@ add_codex_artifacts "$p"
 entry="$p/.agents/skills/speckit-pipeline/SKILL.md"
 mkdir -p "$(dirname "$entry")"
 printf 'legacy codex only\n' > "$entry"
-"$CLI" install --tool agy --project "$p" >"$TMP_ROOT/output"
+expect_conflict "$CLI" install --tool agy --project "$p"
 assert_file "$entry.new"
 if "$CLI" doctor --project "$p" >"$TMP_ROOT/output"; then
   fail "doctor accepted a Codex-only entry for Antigravity"
@@ -84,6 +90,10 @@ assert_contains "$TMP_ROOT/output" "incompatible:"
 "$CLI" doctor --project "$p" >"$TMP_ROOT/output"
 assert_contains "$TMP_ROOT/output" "installed wrappers: codex agy"
 assert_no_file "$entry.new"
+printf 'invalid JSON\n' > "$p/.specify/pipeline/adapters.json"
+if "$CLI" doctor --project "$p" >"$TMP_ROOT/output" 2>&1; then
+  fail "doctor accepted invalid adapters"
+fi
 
 p="$(make_project qoder)"
 add_qoder_artifacts "$p"
@@ -124,11 +134,13 @@ printf '{"feature_directory":"docs/custom feature"}\n' > "$p/.specify/feature.js
 printf '{"schemaVersion":"0.3.0"}\n' > "$feature/.speckit-pipeline-state.json"
 printf 'previous log\n' > "$feature/.speckit-pipeline-log.md"
 printf '{"version":"0.3.0"}\n' > "$core/config.json"
-"$CLI" upgrade --project "$p" >"$TMP_ROOT/output"
-assert_contains "$core/config.json.new" '"version": "0.4.0"'
+expect_conflict "$CLI" upgrade --project "$p"
+if "$CLI" doctor --project "$p" >"$TMP_ROOT/output"; then fail "pending upgrade passed"; fi
+assert_contains "$TMP_ROOT/output" "config.json.new"
+assert_contains "$core/config.json.new" '"version": "0.5.0"'
 "$CLI" upgrade --project "$p" --force >"$TMP_ROOT/output"
-assert_contains "$core/config.json" '"version": "0.4.0"'
-assert_contains "$core/state-schema.json" '"const": "0.4.0"'
+assert_contains "$core/config.json" '"version": "0.5.0"'
+assert_contains "$core/state-schema.json" '"const": "0.5.0"'
 for doc in pipeline.md handoff.md; do
   assert_contains "$core/$doc" '.specify/feature.json'
   assert_contains "$core/$doc" '<feature_directory>/.speckit-pipeline-state.json'
@@ -196,11 +208,18 @@ p="$(make_project conflict)"
 add_codex_artifacts "$p"
 "$CLI" install --tool codex --project "$p" >"$TMP_ROOT/output"
 printf 'local edit\n' >> "$p/.agents/skills/speckit-pipeline/SKILL.md"
-"$CLI" install --tool codex --project "$p" >"$TMP_ROOT/output"
+expect_conflict "$CLI" install --tool codex --project "$p"
 assert_file "$p/.agents/skills/speckit-pipeline/SKILL.md.new"
+printf 'user pending merge\n' > "$p/.agents/skills/speckit-pipeline/SKILL.md.new"
+expect_conflict "$CLI" upgrade --project "$p"
+assert_contains "$p/.agents/skills/speckit-pipeline/SKILL.md.new" "user pending merge"
 "$CLI" install --tool codex --project "$p" --force >"$TMP_ROOT/output"
 assert_no_file "$p/.agents/skills/speckit-pipeline/SKILL.md.new"
 
+mkdir -p "$TMP_ROOT/bad/.specify/pipeline/config.json"
+if "$CLI" install --tool agy --project "$TMP_ROOT/bad" >"$TMP_ROOT/output" 2>&1; then
+  fail "invalid destination was ignored"
+fi
 p="$(make_project uninstall)"
 add_qoder_artifacts "$p"
 mkdir -p "$p/specs/001-demo"
@@ -213,7 +232,7 @@ assert_file "$p/specs/001-demo/.speckit-pipeline-state.json"
 assert_file "$p/specs/001-demo/.speckit-pipeline-log.md"
 
 "$CLI" --help >"$TMP_ROOT/output"
-assert_contains "$TMP_ROOT/output" "speckit-pipeline 0.4.0"
+assert_contains "$TMP_ROOT/output" "speckit-pipeline 0.5.0"
 
 p="$TMP_ROOT/piped-install"
 mkdir -p "$p/bin" "$p/fakebin"

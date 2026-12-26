@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog, and repository releases follow Semantic Versioning.
 
+## [0.5.0] - 2026-12-26
+
+- Record artifact layers, host and local inputs when starting or resuming a feature.
+- Persist stage results atomically and run verification commands directly. Invalidate stale evidence after edits, block open tasks, and pause repeated convergence findings.
+- Require persisted verification and review evidence for full delivery. Keep planning-only completion separate. Recheck older runs on resume.
+- Add isolated delivery regression projects for Codex, Qoder and Antigravity. Runtime requires Python 3.9+ on macOS or Linux.
+
+## [0.4.1] - 2026-12-26
+
+- Report unresolved install and upgrade conflicts with exit code 2. Propagate failed writes.
+- Check project versions, stage frontmatter, pending files, feature paths and official manifest findings.
+
 ## [0.4.0] - 2026-12-26
 
 ### Added
