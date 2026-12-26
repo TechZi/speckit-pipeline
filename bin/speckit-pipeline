@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="0.2.0"
+VERSION="0.4.0"
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 REPO_ROOT="$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)"
 
 usage() {
-  cat <<'EOF'
-speckit-pipeline 0.2.0
+  cat <<EOF
+speckit-pipeline $VERSION
 
 Usage:
-  speckit-pipeline install --tool <codex|claude|qoder|cursor|all> [--project DIR] [--force]
+  speckit-pipeline install --tool <codex|agy|antigravity|claude|qoder|cursor|all> [--project DIR] [--force]
   speckit-pipeline doctor [--project DIR]
   speckit-pipeline upgrade [--project DIR] [--force]
-  speckit-pipeline uninstall --tool <codex|claude|qoder|cursor> [--project DIR] [--force]
+  speckit-pipeline uninstall --tool <codex|agy|antigravity|claude|qoder|cursor> [--project DIR] [--force]
   speckit-pipeline --help
 
 Defaults:
@@ -59,16 +59,19 @@ done
 
 project="$(CDPATH= cd -- "$project" && pwd)"
 
+[ "$tool" != antigravity ] || tool=agy
 case "$tool" in
-  ""|codex|claude|qoder|cursor|all) ;;
+  ""|codex|agy|claude|qoder|cursor|all) ;;
   *) fail "unsupported tool: $tool" ;;
 esac
 
-core_files="pipeline.md adapters.json state-schema.json handoff.md"
+core_files="pipeline.md adapters.json state-schema.json handoff.md next-stage.sh"
+tools="codex agy claude qoder cursor"
+owners="$project/.specify/pipeline/owners"
 
 entry_for_tool() {
   case "$1" in
-    codex) printf '.agents/skills/speckit-pipeline/SKILL.md' ;;
+    codex|agy) printf '.agents/skills/speckit-pipeline/SKILL.md' ;;
     claude) printf '.claude/skills/speckit-pipeline/SKILL.md' ;;
     qoder) printf '.qoder/skills/speckit-pipeline/SKILL.md' ;;
     cursor) printf '.cursor/skills/speckit-pipeline/SKILL.md' ;;
@@ -78,9 +81,17 @@ entry_for_tool() {
 
 stage_artifact_for_tool() {
   case "$1:$2" in
-    codex:*) printf '.agents/skills/speckit-%s/SKILL.md' "$2" ;;
+    codex:*|agy:*) printf '.agents/skills/speckit-%s/SKILL.md' "$2" ;;
     claude:*) printf '.claude/skills/speckit-%s/SKILL.md' "$2" ;;
-    qoder:*) printf '.qoder/commands/speckit.%s.md' "$2" ;;
+    qoder:*)
+      skill=".qoder/skills/speckit-$2/SKILL.md"
+      legacy=".qoder/commands/speckit.$2.md"
+      if [ ! -f "$project/$skill" ] && [ -f "$project/$legacy" ]; then
+        printf '%s' "$legacy"
+      else
+        printf '%s' "$skill"
+      fi
+      ;;
     cursor:*) printf '.cursor/skills/speckit-%s/SKILL.md' "$2" ;;
     *) fail "unsupported tool/stage: $1/$2" ;;
   esac
@@ -132,11 +143,25 @@ EOF
 install_tool() {
   t="$1"
   entry="$(entry_for_tool "$t")"
-  copy_file_safe "$REPO_ROOT/templates/$t/SKILL.md" "$project/$entry"
+  template="$t"
+  if [ "$t" = codex ] || [ "$t" = agy ]; then
+    template=codex
+    mkdir -p "$owners"
+    # Untracked .agents wrappers from pre-0.4 installations belonged to Codex.
+    if [ -f "$project/$entry" ] && [ ! -f "$owners/agy" ] && [ ! -f "$owners/codex" ]; then
+      touch "$owners/codex"
+    fi
+    [ -f "$owners/$t" ] || touch "$owners/$t"
+  fi
+  copy_file_safe "$REPO_ROOT/templates/$template/SKILL.md" "$project/$entry"
 }
 
 installed_tools() {
-  for t in codex claude qoder cursor; do
+  for t in $tools; do
+    case "$t" in
+      agy) [ -f "$owners/agy" ] || continue ;;
+      codex) [ ! -f "$owners/agy" ] || [ -f "$owners/codex" ] || continue ;;
+    esac
     if [ -f "$project/$(entry_for_tool "$t")" ]; then
       printf '%s\n' "$t"
     fi
@@ -147,7 +172,7 @@ cmd_install() {
   [ -n "$tool" ] || fail "install requires --tool"
   install_core || true
   if [ "$tool" = "all" ]; then
-    for t in codex claude qoder cursor; do install_tool "$t" || true; done
+    for t in $tools; do install_tool "$t" || true; done
   else
     install_tool "$tool" || true
   fi
@@ -167,6 +192,17 @@ cmd_uninstall() {
   [ -n "$tool" ] || fail "uninstall requires --tool"
   [ "$tool" != "all" ] || fail "uninstall does not support --tool all"
   entry="$project/$(entry_for_tool "$tool")"
+  if [ "$tool" = agy ] || [ "$tool" = codex ]; then
+    if ! installed_tools | grep -qx "$tool"; then
+      info "not installed: $tool"
+      return 0
+    fi
+    rm -f "$owners/$tool"
+    if [ -f "$owners/codex" ] || [ -f "$owners/agy" ]; then
+      info "kept shared entry for remaining tool: ${entry#$project/}"
+      return 0
+    fi
+  fi
   if [ -f "$entry" ]; then
     rm -f "$entry"
     info "removed: ${entry#$project/}"
@@ -205,10 +241,33 @@ cmd_doctor() {
     status=1
   fi
   for t in $(installed_tools); do
-    for stage in specify clarify plan tasks analyze checklist implement; do
+    case "$t" in
+      codex|agy)
+        wrapper="$project/$(entry_for_tool "$t")"
+        if ! grep -Fq 'host: codex or agy' "$wrapper" ||
+           ! grep -Fq '"agy"' "$project/.specify/pipeline/adapters.json"; then
+          info "incompatible: shared Codex/Antigravity entry or adapters (review upgrade .new files)"
+          status=1
+        fi
+        if [ "$t" = agy ]; then
+          info 'agy: /speckit-{stage} (read shared artifacts for foreign syntax)'
+        else
+          info 'codex: $speckit-{stage} (read shared artifacts for foreign syntax)'
+        fi
+        ;;
+    esac
+    for stage in specify clarify plan checklist tasks analyze implement converge; do
       path="$(stage_artifact_for_tool "$t" "$stage")"
-      if [ -f "$project/$path" ]; then
+      if [ -s "$project/$path" ] && [ -r "$project/$path" ]; then
         info "ok: $t stage artifact $path"
+        case "$t" in
+          codex) pattern='/' ;;
+          agy) pattern='[$]' ;;
+          *) continue ;;
+        esac
+        if grep -Eq '(^|[[:space:]`])'"$pattern"'speckit-[[:alpha:]]' "$project/$path"; then
+          info "fallback: $t read $path and map command references to host syntax"
+        fi
       else
         info "missing: $t stage artifact $path"
         status=1

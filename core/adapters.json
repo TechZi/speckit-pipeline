@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0",
+  "version": "0.4.0",
   "tools": {
     "codex": {
       "entry": ".agents/skills/speckit-pipeline/SKILL.md",
@@ -15,13 +15,23 @@
     },
     "qoder": {
       "entry": ".qoder/skills/speckit-pipeline/SKILL.md",
-      "stageArtifact": ".qoder/commands/speckit.{stage}.md",
-      "invoke": "/speckit.{stage}",
+      "stageArtifact": ".qoder/skills/speckit-{stage}/SKILL.md",
+      "invoke": "/speckit-{stage}",
+      "legacy": {
+        "stageArtifact": ".qoder/commands/speckit.{stage}.md",
+        "invoke": "/speckit.{stage}"
+      },
       "fallback": "read-artifact"
     },
     "cursor": {
       "entry": ".cursor/skills/speckit-pipeline/SKILL.md",
       "stageArtifact": ".cursor/skills/speckit-{stage}/SKILL.md",
+      "invoke": "/speckit-{stage}",
+      "fallback": "read-artifact"
+    },
+    "agy": {
+      "entry": ".agents/skills/speckit-pipeline/SKILL.md",
+      "stageArtifact": ".agents/skills/speckit-{stage}/SKILL.md",
       "invoke": "/speckit-{stage}",
       "fallback": "read-artifact"
     }
@@ -31,9 +41,10 @@
     "specify",
     "clarify",
     "plan",
+    "checklist",
     "tasks",
     "analyze",
-    "checklist",
-    "implement"
+    "implement",
+    "converge"
   ]
 }

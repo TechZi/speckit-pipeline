@@ -15,15 +15,16 @@
     "artifacts",
     "assumptions",
     "blockers",
-    "verification"
+    "verification",
+    "convergence"
   ],
   "properties": {
-    "schemaVersion": { "const": "0.2.0" },
+    "schemaVersion": { "const": "0.4.0" },
     "feature": { "type": "string", "minLength": 1 },
     "branch": { "type": "string" },
     "currentStage": {
       "type": "string",
-      "enum": ["intake", "specify", "clarify", "plan", "tasks", "analyze", "checklist", "implement", "completed", "paused"]
+      "enum": ["intake", "specify", "clarify", "plan", "checklist", "tasks", "analyze", "implement", "verify", "converge", "completed", "paused"]
     },
     "completedStages": {
       "type": "array",
@@ -31,14 +32,14 @@
     },
     "nextStage": {
       "type": "string",
-      "enum": ["intake", "specify", "clarify", "plan", "tasks", "analyze", "checklist", "implement", "none"]
+      "enum": ["intake", "specify", "clarify", "plan", "checklist", "tasks", "analyze", "implement", "verify", "converge", "none"]
     },
     "status": {
       "type": "string",
       "enum": ["new", "in_progress", "paused", "blocked", "completed"]
     },
     "planningOnly": { "type": "boolean" },
-    "lastTool": { "type": "string", "enum": ["codex", "claude", "qoder", "cursor", "unknown"] },
+    "lastTool": { "type": "string", "enum": ["codex", "agy", "claude", "qoder", "cursor", "unknown"] },
     "lastUpdated": { "type": "string" },
     "artifacts": {
       "type": "object",
@@ -52,10 +53,48 @@
       "type": "array",
       "items": { "type": "string" }
     },
+    "verificationStatus": { "enum": ["not_run", "failed", "passed"] },
     "verification": {
       "type": "array",
       "items": { "type": "string" }
+    },
+    "convergence": {
+      "type": "object",
+      "required": ["passes", "lastOutcome", "tasksAppended"],
+      "properties": {
+        "passes": { "type": "integer", "minimum": 0 },
+        "lastOutcome": {
+          "type": "string",
+          "enum": ["not_run", "tasks_appended", "converged"]
+        },
+        "tasksAppended": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
     }
   },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "status": { "const": "completed" } }
+      },
+      "then": {
+        "properties": { "nextStage": { "const": "none" }, "blockers": { "maxItems": 0 } },
+        "if": { "properties": { "planningOnly": { "const": false } } },
+        "then": {
+          "required": ["verificationStatus"],
+          "properties": {
+            "verificationStatus": { "const": "passed" },
+            "verification": { "minItems": 1, "items": { "pattern": "\\S" } },
+            "convergence": {
+              "properties": {
+                "passes": { "minimum": 1 },
+                "lastOutcome": { "const": "converged" }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
   "additionalProperties": true
 }
