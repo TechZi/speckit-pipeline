@@ -3,7 +3,7 @@ name: speckit-pipeline
 description: Run one Spec Kit feature from a request through planning, code, tests and convergence in this session. Use for end-to-end implementation, explicit planning-only work, or resuming an interrupted feature.
 ---
 
-# Speckit Pipeline
+# Spec Kit Pipeline
 
 You are running the cross-tool Spec Kit Pipeline with adapter: cursor.
 

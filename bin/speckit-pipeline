@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="0.5.0"
+VERSION="0.5.1"
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 REPO_ROOT="$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)"
 
@@ -153,7 +153,10 @@ install_tool() {
     fi
     [ -f "$owners/$t" ] || touch "$owners/$t"
   fi
-  copy_file_safe "$REPO_ROOT/templates/$template/SKILL.md" "$project/$entry"
+  copy_file_safe "$REPO_ROOT/templates/$template/SKILL.md.template" "$project/$entry"
+  if [ "$template" = codex ]; then
+    copy_file_safe "$REPO_ROOT/agents/openai.yaml" "$project/${entry%/*}/agents/openai.yaml"
+  fi
 }
 
 installed_tools() {
@@ -201,6 +204,12 @@ cmd_uninstall() {
     if [ -f "$owners/codex" ] || [ -f "$owners/agy" ]; then
       info "kept shared entry for remaining tool: ${entry#$project/}"
       return 0
+    fi
+  fi
+  if [ "$tool" = codex ] || [ "$tool" = agy ]; then
+    ui="${entry%/*}/agents/openai.yaml"
+    if [ -f "$ui" ] && cmp -s "$REPO_ROOT/agents/openai.yaml" "$ui"; then
+      rm -f "$ui"
     fi
   fi
   if [ -f "$entry" ]; then

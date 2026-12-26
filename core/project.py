@@ -155,8 +155,14 @@ def doctor(root, version, files, hosts):
         if state_file.is_file():
             state = data(state_file)
             print("state:", state.get("schemaVersion"), state.get("nextStage"))
-            if state.get("schemaVersion") != version:
+            if state.get("schemaVersion") != data(Path(__file__).with_name("state-schema.json"))["properties"]["schemaVersion"]["const"]:
                 print("warning: review state migration on resume")
+    if set(hosts) & {"codex", "agy"}:
+        ui = root / ".agents/skills/speckit-pipeline/agents/openai.yaml"
+        if Path(str(ui) + ".new").exists():
+            errors.append(f"pending upgrade: {ui}.new")
+        if not ui.is_file() or not re.search(r"""(?m)^\s*display_name:\s*["']?Spec Kit Pipeline["']?\s*$""", read(ui)):
+            errors.append(f"incompatible: check display name in {ui}")
     for host in hosts:
         adapter = expected["tools"][host]
         entry = root / adapter["entry"]

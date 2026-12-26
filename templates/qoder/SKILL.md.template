@@ -3,7 +3,7 @@ name: speckit-pipeline
 description: Run one Spec Kit feature from a request through planning, code, tests and convergence in this session. Use for end-to-end implementation, explicit planning-only work, or resuming an interrupted feature.
 ---
 
-# Speckit Pipeline
+# Spec Kit Pipeline
 
 Run the full request here in Qoder. Use the qoder adapter. Read .specify/pipeline/pipeline.md, adapters.json, state-schema.json and handoff.md before working. Apply all project requirements and approval gates.
 
