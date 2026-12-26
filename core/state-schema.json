@@ -19,7 +19,7 @@
     "convergence"
   ],
   "properties": {
-    "schemaVersion": { "const": "0.4.0" },
+    "schemaVersion": { "const": "0.5.0" },
     "feature": { "type": "string", "minLength": 1 },
     "branch": { "type": "string" },
     "currentStage": {
@@ -53,6 +53,26 @@
       "type": "array",
       "items": { "type": "string" }
     },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["commands", "snapshot", "time", "host"],
+        "properties": {
+          "snapshot": { "type": "string", "minLength": 64 },
+          "commands": {
+            "type": "array", "minItems": 1,
+            "items": {
+              "type": "object", "required": ["argv", "cwd", "exitCode"],
+              "properties": {
+                "argv": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+                "cwd": { "type": "string" }, "exitCode": { "type": "integer" }
+              }
+            }
+          }
+        }
+      }
+    },
     "verificationStatus": { "enum": ["not_run", "failed", "passed"] },
     "verification": {
       "type": "array",
@@ -81,9 +101,18 @@
         "properties": { "nextStage": { "const": "none" }, "blockers": { "maxItems": 0 } },
         "if": { "properties": { "planningOnly": { "const": false } } },
         "then": {
-          "required": ["verificationStatus"],
+          "required": ["verificationStatus", "evidence", "delivery"],
           "properties": {
             "verificationStatus": { "const": "passed" },
+            "evidence": { "minItems": 1 },
+            "delivery": {
+              "type": "object", "required": ["snapshot", "review", "tasks"],
+              "properties": {
+                "snapshot": { "type": "string", "minLength": 64 },
+                "review": { "type": "string", "pattern": "\\S" },
+                "tasks": { "type": "array", "minItems": 1 }
+              }
+            },
             "verification": { "minItems": 1, "items": { "pattern": "\\S" } },
             "convergence": {
               "properties": {

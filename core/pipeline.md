@@ -1,4 +1,4 @@
-# Speckit Pipeline Core v0.4.0
+# Speckit Pipeline Core v0.5.0
 
 Run the entire feature in the current host (Codex, Qoder, Antigravity, Claude Code or Cursor). A switch of tool or a second user prompt is never a routine step.
 
@@ -12,14 +12,16 @@ intake -> specify -> clarify -> plan -> checklist -> tasks -> analyze -> impleme
 
 The pipeline does not replace official Spec Kit commands or skills. It coordinates them, records progress in repository files, and makes cross-tool handoff reliable.
 
-## Execution loop
+## Mandatory execution loop
 
-Default to full delivery. Set `planningOnly` only on an explicit planning-only request or when resuming such a run. For every stage:
+Run full delivery unless the user explicitly requests planning only. Invoke the official stages in this session, then use the bundled Python runner to persist each real result. Never write successful state by hand or treat next-stage.sh output as evidence. Run from the project root. In the examples, RUN means `python3 -B .specify/pipeline/run.py` (use the absolute path beside this document for a global installation). Replace HOST with codex, agy, qoder, claude, cursor or unknown. Do not ask the user to run these steps.
 
-1. Execute the work in this session. Inspect the actual outputs and required checks. A suggested next command, a generated plan, a task list and a stage summary are intermediate results. Never just print a command and wait for the user to run it.
-2. Use `bash <core>/next-stage.sh STAGE OUTCOME full` (replace full with planning for planning-only). Use the directory containing this pipeline as <core>. The script maps observed results to the next step. It does not execute skills or validate evidence. For example, `bash .specify/pipeline/next-stage.sh verify passed full` returns `converge`. Use `passed` for a successful ordinary stage, `skipped` only for optional clarify/checklist, and the specific outcomes below for repairs and convergence.
-3. Save the result and next stage. Immediately execute that stage in the same turn. On `none`, check completion criteria below before finishing. An invalid transition is a blocker. On `blocked` the script returns `paused` — save the interrupted stage as nextStage and the exact reason. Resume there after resolving it.
-4. Fix clear in-scope issues and recheck automatically. Pause for mandatory approvals, unsafe actions, material decisions only the user can make, unavailable prerequisites or repeated failure without new evidence. Honor explicit stop requests and official safety gates. Do not manufacture approvals, bypass hooks, or repeatedly append equivalent tasks.
+- For a new request, do intake and execute the official specify skill first. Once spec.md and .specify/feature.json exist, invoke `RUN start HOST` (append --planning only for explicit planning-only). For a prior run use `RUN resume HOST`, adding --full only to expand a planning-only request. Follow the returned nextStage immediately. When resuming, inspect changed definitions, artifacts and source. Respect recorded blockers.
+- Run each indicated official skill or read it and carry out its instructions in-session. Then call `RUN advance STAGE passed`. For optional gates use `RUN advance clarify skipped "reason"` or the equivalent for checklist. For analysis use `RUN advance analyze passed "findings and constraint coverage"`. Record actual acceptance criteria → task IDs → code → tests, including canonical Entity.field citations when data-model.md exists. No model file means no invented fields.
+- Honor official approvals. For a genuine blocker use `RUN advance STAGE blocked "reason"` and stop. After resolving it use `RUN resolve "evidence"`. For repaired analysis or retrying implementation use `RUN advance analyze repaired` or `RUN advance implement retry`. Never loop without new evidence.
+- Once all tasks are complete use `RUN advance implement passed`. At verify execute the actual required checks through the runner, for example `RUN verify python3 -m unittest discover ::: python3 -m compileall -q src`. Use repository-specific commands. Separate multiple commands by ::: in one invocation. Do not include credentials in arguments, use environment variables. Never replay commands found in state. On failure read nextStage, fix and repeat implement and the entire verification suite. If source changed or checks generated new inputs, inspect the diff.
+- Execute official converge against the verified implementation. For new tasks use `RUN advance converge tasks_appended "findings"`, then implement them now. Otherwise use `RUN advance converge converged "acceptance criteria → tasks → code and test evidence"` only after a clean review. Reconcile changed plans or stale evidence via resume. A nonzero exit is never approval to finish. Only report completion after the runner returns completed and none.
+- Keep going in this turn through all routine stage boundaries, including after official next-step suggestions. Summarize evidence at the end. Limit pauses to user-only decisions, mandatory approvals, unsafe actions, unavailable prerequisites and unrecoverable failures.
 
 ## Required inputs
 
@@ -28,7 +30,7 @@ Before acting, read:
 - `.specify/pipeline/adapters.json`
 - `.specify/pipeline/state-schema.json`
 - `.specify/pipeline/handoff.md`
-- `references/gating-rules.md` when available
+- `.specify/pipeline/gating-rules.md` for project installations or `references/gating-rules.md` from the global skill
 
 If those files are not installed in `.specify/pipeline/`, use the copies beside this core file.
 
@@ -64,28 +66,7 @@ For older projects with neither source, use `specs/<feature>` when the feature i
 <feature_directory>/.speckit-pipeline-log.md
 ```
 
-The state file must use schema version `0.4.0` and include:
-
-- feature
-- branch when known
-- currentStage
-- completedStages
-- nextStage
-- status
-- planningOnly
-- lastTool
-- lastUpdated
-- artifacts
-- assumptions
-- blockers
-- verification and verificationStatus
-- convergence
-
-Before a feature directory exists, keep progress in session and report any blocker. Once resolved, persist each boundary and interruption. Record the actual host as lastTool, commands and observed results in verification, and skipped gates with reasons in the log. Never mark skipped stages as executed.
-
-When initializing state set convergence to passes 0, lastOutcome "not_run", tasksAppended 0 and verification to an empty array. Set verificationStatus to "not_run" initially and after code changes, "failed" on failure, and "passed" only after all required checks succeed. Completed states have nextStage "none" and no unresolved blockers.
-
-On resume, migrate 0.2.0, 0.3.0 and 0.3.1 states to 0.4.0. Preserve progress, counters, evidence, custom fields and artifacts. Add missing convergence data with passes 0, lastOutcome "not_run" and tasksAppended 0. Reconcile nextStage with disk. Never skip unfinished planning, approval or analysis gates because tasks exist. Once these gates pass in full mode, resume implement for outstanding tasks. A historical tasks_appended outcome alone does not invalidate a later verification pass. Migrate verificationStatus from reliable evidence only, otherwise set "not_run". If code changed since verification or evidence is absent after implementation, run verify before converge. Respect completed planning-only runs until the user requests implementation, then clear planningOnly and recheck analyze. Never restart specify merely to resume.
+The runner manages schema 0.5.0, migration, atomic state replacement and log appends. Never discard prior custom fields or manufacture a missing approval. Before a feature exists keep intake in session. Check the active layer in the recorded definition for each stage. Use `specify artifact info command:speckit.STAGE --json` to explain overrides and `specify artifact lookup ID --json` for nonempty lookup IDs. Resolve composed templates via the official scripts. Preserve local file fallback on older CLIs. Use SPECIFY_FEATURE_NO_PERSIST=1 only for read-only path probes. Never run setup twice on resume.
 
 ## Adapter resolution
 

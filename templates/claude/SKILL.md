@@ -13,7 +13,13 @@ Before doing any feature work:
 2. Read `.specify/pipeline/adapters.json`.
 3. Read `.specify/pipeline/state-schema.json`.
 4. Read `.specify/pipeline/handoff.md`.
-5. Keep executing in this tool through verification and clean convergence unless planning-only was requested or a real blocker remains. Follow the shared pipeline rules.
+5. Use the mandatory run.py loop in pipeline.md for state, verification and completion. Keep executing in this tool through verification and clean convergence unless planning-only was requested or a real blocker remains. Follow the shared pipeline rules.
+
+Execution checkpoints in this host:
+
+- Immediately after creating spec.md and .specify/feature.json and BEFORE planning, run `python3 -B .specify/pipeline/run.py start claude`. Append --planning only when explicitly requested. On existing state use resume instead of start.
+- Each stage must return through `python3 -B .specify/pipeline/run.py advance` with the stage, actual outcome and any required note. Follow nextStage. At verify use `python3 -B .specify/pipeline/run.py verify` followed directly by the actual check command. Never send verify passed to advance.
+- If the terminal is unavailable or denies a command, report that specific blocker. Do not simulate the result or skip recording it. Full delivery requires the runner's completed response after an official convergence review.
 
 If the shared core files are missing, stop and ask the user to run `speckit-pipeline install --tool claude` in the project.
 

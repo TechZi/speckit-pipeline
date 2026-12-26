@@ -27,6 +27,8 @@ jobs:
           test -f core/state-schema.json
           test -f core/handoff.md
           test -f core/next-stage.sh
+          test -f core/project.py
+          test -f core/run.py
           test -f test/flow.sh
           test -x bin/speckit-pipeline
           test -x install.sh
@@ -60,3 +62,10 @@ jobs:
       - name: Run shell tests
         run: |
           bash test/run-tests.sh
+
+      - name: Verify delivery with Spec Kit 1.5.1
+        run: |
+          python3 -m pip install jsonschema 'specify-cli @ git+https://github.com/github/spec-kit.git@v1.5.1'
+          python3 test/state-schema.py
+          python3 -B test/delivery.py
+          bash test/spec-kit-integration.sh
