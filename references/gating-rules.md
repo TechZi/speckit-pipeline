@@ -145,7 +145,11 @@ Pause if:
 
 Continue if:
 - the code changes align with the approved artifacts
-- required verification passes
+- all applicable tasks are finished
+
+### Stage: verify
+
+Run all required checks. Diagnose failures and return to implement for code fixes. Repeat verification after every change. Pause if checks are unavailable or the failure cannot be repaired safely.
 
 Passing implement verification advances to converge; it does not complete the pipeline.
 
@@ -218,7 +222,7 @@ The user should be able to resume the pipeline from the report with minimal ambi
 
 ## 7. Completion criteria
 
-The pipeline is complete for one feature only when one of these is true:
+Only successful completion finishes a feature. A controlled pause preserves unfinished work.
 
 ### Successful completion
 - spec, plan, tasks, and required supporting artifacts exist
@@ -233,7 +237,7 @@ The pipeline is complete for one feature only when one of these is true:
 - the blocker is explicit
 - the next required action is explicit
 
-Anything else is not completion.
+Record the interrupted stage as nextStage for resume.
 
 ## 8. Non-goals
 

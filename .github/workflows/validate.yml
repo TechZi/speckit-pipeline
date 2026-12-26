@@ -26,6 +26,8 @@ jobs:
           test -f core/adapters.json
           test -f core/state-schema.json
           test -f core/handoff.md
+          test -f core/next-stage.sh
+          test -f test/flow.sh
           test -x bin/speckit-pipeline
           test -x install.sh
           test -x test/run-tests.sh

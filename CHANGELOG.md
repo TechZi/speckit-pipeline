@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog, and repository releases follow Semantic Versioning.
 
+## [0.4.0] - 2026-12-26
+
+### Added
+
+- Antigravity (`agy`, alias `antigravity`) shares a host-aware entry with Codex. Track each installation independently and preserve the entry until the last owner uninstalls.
+- Run a full feature in one host by default. Route verification failures to repair, and repeat implementation and verification for tasks appended by converge.
+- Test planning, blocking, repair and convergence transitions plus real Spec Kit project layouts for five integrations.
+
+### Changed
+
+- State schema 0.4.0 tracks verify and Antigravity. Preserve existing state when resuming 0.2.x and 0.3.x features.
+
+## [0.3.1] - 2026-12-26
+
+### Fixed
+
+- Prefer Spec Kit 1.5.1 Qoder skills in stage execution and doctor, with per-stage fallback to legacy commands.
+- Follow `feature_directory` in `.specify/feature.json` for feature state, logs and handoff. The state schema remains at 0.3.0.
+
 ## [0.3.0] - 2026-08-11
 
 ### Added

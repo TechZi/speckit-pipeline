@@ -2,16 +2,16 @@
 
 English | [中文](#中文说明)
 
-`speckit-pipeline` runs one concrete feature through the Spec Kit workflow in a disciplined, gated order. Starting with v0.3.0, it follows the full Spec Kit convergence cycle and can be installed into projects for Codex, Claude Code, Qoder, and Cursor so teams can switch tools without losing workflow state.
+`speckit-pipeline` takes one feature from a request to verified code in a single coding tool. Codex, Qoder and Antigravity can each run the full workflow independently. Claude Code and Cursor use the same pipeline.
 
 It does not replace official Spec Kit commands or skills. It coordinates them and records progress in repository files.
 
 ## What It Does
 
-- Runs one feature through `specify`, `clarify`, `plan`, `checklist`, `tasks`, `analyze`, `implement`, and `converge`
-- Supports Codex, Claude Code, Qoder, and Cursor wrappers
+- Runs one feature through `specify`, `clarify`, `plan`, `checklist`, `tasks`, `analyze`, `implement`, `verify`, and `converge`
+- Supports Codex, Qoder, Antigravity, Claude Code and Cursor wrappers
 - Distinguishes a new feature request from resuming an interrupted feature
-- Stores handoff state in `specs/<feature>/.speckit-pipeline-state.json`
+- Stores handoff state in `<feature_directory>/.speckit-pipeline-state.json`
 - Treats artifact consistency and verification as real gates
 - Avoids `specify integration switch` so multiple tools can share one project safely
 
@@ -51,13 +51,16 @@ It does not run `specify init`, `specify integration switch`, or mutate `.specif
 
 ## Install
 
-v0.3.0 uses POSIX shell scripts and supports macOS/Linux.
+v0.4.0 uses Bash scripts and supports macOS/Linux.
 
-From a checkout of this repository:
+Choose one host. Use Spec Kit integration `codex` for Codex, `qodercli` for Qoder or `agy` for Antigravity. Use `--tool agy` (alias `antigravity`) for Antigravity. Codex and Antigravity share one .agents entry. Keep one official set of skills in that directory. Avoid forcing a second official integration into it. The pipeline reads the files directly when command syntax differs and maps command references in memory.
+
+Choose the matching command from this checkout.
 
 ```bash
 ./bin/speckit-pipeline install --tool codex --project /path/to/project
 ./bin/speckit-pipeline install --tool qoder --project /path/to/project
+./bin/speckit-pipeline install --tool agy --project /path/to/project
 ./bin/speckit-pipeline install --tool all --project /path/to/project
 ```
 
@@ -70,7 +73,7 @@ curl -fsSL https://raw.githubusercontent.com/TechZi/speckit-pipeline/main/instal
 To install from a specific branch or tag, set `SPECKIT_PIPELINE_REF`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/TechZi/speckit-pipeline/main/install.sh | SPECKIT_PIPELINE_REF=v0.3.0 bash -s -- --tool codex --project /path/to/project
+curl -fsSL https://raw.githubusercontent.com/TechZi/speckit-pipeline/main/install.sh | SPECKIT_PIPELINE_REF=v0.4.0 bash -s -- --tool codex --project /path/to/project
 ```
 
 `--project` defaults to the current directory.
@@ -81,8 +84,9 @@ After installation, invoke the wrapper supported by your current AI coding tool:
 
 ```text
 Codex:  $speckit-pipeline <request>
-Claude: /speckit-pipeline <request>
+Antigravity: /speckit-pipeline <request>
 Qoder:  /speckit-pipeline <request>
+Claude: /speckit-pipeline <request>
 Cursor: /speckit-pipeline <request>
 ```
 
@@ -121,7 +125,9 @@ flowchart TD
     J -- Yes --> J1[Stop after planning artifacts]
     J -- No --> K[Implement]
     K --> L{Verification passes?}
-    L -- No --> L1[Pause on verification failure]
+    L -- No --> L1{Safe repair?}
+    L1 -- Yes --> K
+    L1 -- No --> L2[Pause with blocker]
     L -- Yes --> M[Converge]
     M --> N{Remaining tasks appended?}
     N -- Yes --> K
@@ -139,21 +145,22 @@ The pipeline is intentionally narrow: one feature, one stage order, one set of g
 - `checklist`: validate specification quality after planning and before task generation when required
 - `tasks`: create dependency-aware implementation tasks
 - `analyze`: check cross-artifact consistency before implementation
-- `implement`: execute only after prior gates are coherent, then run verification
+- `implement`: finish the agreed tasks after passing analysis
+- `verify`: run required checks, repair safely and recheck before convergence
 - `converge`: compare implementation with the feature artifacts; return to implement when remaining tasks are appended
 
 The pipeline pauses instead of continuing when prerequisites are missing, ambiguity blocks planning, artifacts conflict, the feature needs to be split, or verification fails and cannot be repaired confidently.
 
 ## State and Handoff
 
-Each feature records cross-tool state in the feature directory:
+Use `SPECIFY_FEATURE_DIRECTORY` when set. Otherwise read `feature_directory` from `.specify/feature.json` relative to the project root. Older projects can use `specs/<feature>` when the feature is clear. Pipeline v0.4.0 migrates older state to `0.4.0` on resume and keeps these files beside `spec.md`.
 
 ```text
-specs/<feature>/.speckit-pipeline-state.json
-specs/<feature>/.speckit-pipeline-log.md
+<feature_directory>/.speckit-pipeline-state.json
+<feature_directory>/.speckit-pipeline-log.md
 ```
 
-The state file records the current stage, completed stages, next stage, active tool, assumptions, blockers, artifacts, verification results, and convergence passes. This lets Codex, Claude Code, Qoder, and Cursor resume from repository files instead of chat history. Existing v0.2.0 state is migrated in place without discarding progress.
+The state file records the current stage, completed stages, next stage, active tool, assumptions, blockers, artifacts, verification results, and convergence passes. This lets Codex, Qoder, Antigravity, Claude Code and Cursor resume from repository files instead of chat history. Existing v0.2.0 state is migrated in place without discarding progress.
 
 ## Design Principles
 
@@ -167,10 +174,10 @@ The state file records the current stage, completed stages, next stage, active t
 ## CLI
 
 ```bash
-bin/speckit-pipeline install --tool <codex|claude|qoder|cursor|all> [--project DIR] [--force]
+bin/speckit-pipeline install --tool <codex|agy|antigravity|claude|qoder|cursor|all> [--project DIR] [--force]
 bin/speckit-pipeline doctor [--project DIR]
 bin/speckit-pipeline upgrade [--project DIR] [--force]
-bin/speckit-pipeline uninstall --tool <codex|claude|qoder|cursor> [--project DIR]
+bin/speckit-pipeline uninstall --tool <codex|agy|antigravity|claude|qoder|cursor> [--project DIR]
 ```
 
 Command behavior:
@@ -197,6 +204,8 @@ Safety rules:
   adapters.json
   state-schema.json
   handoff.md
+  next-stage.sh
+  owners/  # codex and/or agy
   config.json
 
 .agents/skills/speckit-pipeline/SKILL.md
@@ -219,7 +228,7 @@ Use `doctor` when you want to confirm that a target project is ready to run the 
 
 `doctor` is read-only. It checks `.specify`, shared pipeline files, installed pipeline wrappers, and the official Spec Kit stage artifacts for every installed wrapper. It checks `specify`, `clarify`, `plan`, `checklist`, `tasks`, `analyze`, `implement`, and `converge`.
 
-The command prints `ok:` lines for files it finds and `missing:` lines for prerequisites that are absent. A missing stage artifact usually means the underlying official Spec Kit integration for that tool has not been installed in the project yet. For example, installing the Qoder pipeline wrapper does not create official `.qoder/commands/speckit.*.md` files; those come from initializing the project with the official `qodercli` integration.
+The command prints `ok:` lines for files it finds and `missing:` lines for prerequisites that are absent. A missing stage artifact usually means the underlying official Spec Kit integration for that tool has not been installed in the project yet. Spec Kit 1.5.1 uses `qodercli` for Qoder and `cursor-agent` for Cursor. Use `--tool qoder` and `--tool cursor` with this installer. Qoder prefers `.qoder/skills/speckit-{stage}/SKILL.md` (`/speckit-{stage}`) and falls back per stage to `.qoder/commands/speckit.{stage}.md` (`/speckit.{stage}`).
 
 ## Upgrade
 
@@ -243,7 +252,7 @@ Run:
 bin/speckit-pipeline uninstall --tool qoder --project /path/to/project
 ```
 
-`uninstall` removes only the selected wrapper. It keeps shared pipeline files, feature state files, and feature log files.
+`uninstall` retains the shared entry until both registered owners are removed. It keeps shared pipeline files, feature state files, and feature log files.
 
 ## Repository Layout
 
@@ -254,6 +263,8 @@ bin/speckit-pipeline uninstall --tool qoder --project /path/to/project
 - `install.sh`: GitHub bootstrap installer
 - `references/gating-rules.md`: gate definitions and completion criteria
 - `test/run-tests.sh`: shell integration tests
+- `python3 test/state-schema.py` checks completion and resume states with the Python `jsonschema` package.
+- `bash test/spec-kit-integration.sh` checks all five integrations in temporary projects using the installed Specify CLI (tested with 1.5.1) and Python 3. The tests use scripted outcomes and sample tasks. They do not launch AI sessions.
 
 ## License
 
@@ -261,22 +272,24 @@ This project is licensed under the Apache License 2.0. See `LICENSE`.
 
 ## 中文说明
 
-`speckit-pipeline` 用来把一个具体功能按照 Spec Kit 的标准流程串起来执行。v0.3.0 开始，它覆盖完整的 Spec Kit 收敛闭环，并支持安装到 Codex、Claude Code、Qoder、Cursor 四种工具中，让你在 token 用完或会话中断后切换工具继续工作。
+在 Codex、Qoder 或 Antigravity 中输入一次需求，即可在当前工具内推进规划、编码、验证和收敛。验证失败时先尝试修复，发现遗漏任务时继续实现并重新验证。仅规划需明确提出，强制审批或无法安全解决的问题会暂停。Claude Code 和 Cursor 也使用同一套流程。
 
 它不替代官方 Spec Kit commands 或 skills，而是协调它们，并把进度写入仓库文件。
 
 ### 安装
 
-v0.3.0 使用 POSIX shell，支持 macOS/Linux。
+v0.4.0 使用 Bash，支持 macOS/Linux。
 
 ```bash
 ./bin/speckit-pipeline install --tool all --project /path/to/project
 ```
 
-或者只安装单个工具：
+单工具使用时按需选择。Codex、Qoder 和 Antigravity 的 Spec Kit 官方集成名分别为 `codex`、`qodercli` 和 `agy`。Antigravity 也可用 `--tool antigravity` 安装。Codex 与 Antigravity 共享 `.agents/skills/`，保留一套官方文件即可。命令语法不匹配时，按当前工具解释文件内容，无需强制安装第二套官方集成。
 
 ```bash
+./bin/speckit-pipeline install --tool codex --project /path/to/project
 ./bin/speckit-pipeline install --tool qoder --project /path/to/project
+./bin/speckit-pipeline install --tool agy --project /path/to/project
 ```
 
 从 GitHub 安装：
@@ -289,8 +302,9 @@ curl -fsSL https://raw.githubusercontent.com/TechZi/speckit-pipeline/main/instal
 
 ```text
 Codex:  $speckit-pipeline <需求>
-Claude: /speckit-pipeline <需求>
+Antigravity: /speckit-pipeline <需求>
 Qoder:  /speckit-pipeline <需求>
+Claude: /speckit-pipeline <需求>
 Cursor: /speckit-pipeline <需求>
 ```
 
@@ -318,7 +332,7 @@ $speckit-pipeline 继续当前 feature
 - 仓库已经接入 Spec Kit
 - 你要推进一个具体功能，从需求到实现
 - 你希望减少手工切换多个 Spec Kit 阶段的负担
-- 你可能需要在 Codex、Claude Code、Qoder、Cursor 之间切换并继续工作
+- 你可能需要在 Codex、Qoder、Antigravity、Claude Code、Cursor 之间切换并继续工作
 
 不适合：
 
@@ -346,7 +360,9 @@ flowchart TD
     J -- 是 --> J1[在规划产物完成后停止]
     J -- 否 --> K[implement]
     K --> L{验证是否通过?}
-    L -- 否 --> L1[因验证失败而暂停]
+    L -- 否 --> L1{能否安全修复?}
+    L1 -- 是 --> K
+    L1 -- 否 --> L2[说明阻塞原因并暂停]
     L -- 是 --> M[converge]
     M --> N{是否追加剩余任务?}
     N -- 是 --> K
@@ -362,16 +378,19 @@ flowchart TD
 - `checklist`：按需在计划后、任务拆分前验证规格质量
 - `tasks`：生成可执行、带依赖关系的任务列表
 - `analyze`：实现前检查跨制品一致性
-- `implement`：前置门禁通过后才实现，并记录验证结果
+- `implement`：分析通过后完成任务
+- `verify`：运行必需检查，修复失败后重新验证
 - `converge`：对照 feature 制品检查实现完整性；若追加任务则返回 implement，直到收敛
+
+`verify` 由 Pipeline 内部执行，记录仓库要求的检查命令和结果，无需单独安装同名 Skill。
 
 ### 状态与交接
 
-每个 feature 会维护：
+优先使用 `SPECIFY_FEATURE_DIRECTORY`，未设置时以项目根目录为基准读取 `.specify/feature.json` 中的 `feature_directory`。旧项目缺少该字段且功能明确时，沿用 `specs/<feature>`。恢复旧任务时会迁移到 `0.4.0` 状态格式，以下文件与 `spec.md` 同目录。
 
 ```text
-specs/<feature>/.speckit-pipeline-state.json
-specs/<feature>/.speckit-pipeline-log.md
+<feature_directory>/.speckit-pipeline-state.json
+<feature_directory>/.speckit-pipeline-log.md
 ```
 
 这些文件记录当前阶段、已完成阶段、下一阶段、当前工具、假设、阻塞、产物和验证结果。跨工具恢复时，pipeline 依赖仓库文件，而不是聊天历史。
@@ -404,10 +423,10 @@ bin/speckit-pipeline uninstall --tool qoder --project /path/to/project
 
 `doctor` 用于在开始或恢复一个 feature 前确认目标项目是否已经具备运行 pipeline 的前置条件。安装新 wrapper、切换工具、升级目标项目里的 Spec Kit，或者排查 “missing prerequisite” 这类暂停时，都应该先运行它。
 
-`doctor` 是只读检查。它会检查 `.specify`、共享 pipeline 文件、已安装 pipeline wrapper，以及每个已安装 wrapper 对应的官方 Spec Kit 阶段产物，覆盖 `specify`、`clarify`、`plan`、`checklist`、`tasks`、`analyze`、`implement`、`converge`。输出里的 `ok:` 表示文件存在，`missing:` 表示缺少前置条件。缺少阶段产物通常说明该工具的官方 Spec Kit integration 还没有装进目标项目。例如，安装 Qoder pipeline wrapper 不会生成官方 `.qoder/commands/speckit.*.md`；这些文件需要通过官方 `qodercli` integration 初始化得到。
+`doctor` 是只读检查。它会检查 `.specify`、共享 pipeline 文件、已安装 pipeline wrapper，以及每个已安装 wrapper 对应的官方 Spec Kit 阶段产物，覆盖 `specify`、`clarify`、`plan`、`checklist`、`tasks`、`analyze`、`implement`、`converge`。输出里的 `ok:` 表示文件存在，`missing:` 表示缺少前置条件。缺少阶段产物通常说明该工具的官方 Spec Kit integration 还没有装进目标项目。Spec Kit 1.5.1 中，Qoder 和 Cursor 的集成名分别为 `qodercli` 和 `cursor-agent`，本安装器仍使用 `--tool qoder` 和 `--tool cursor`。Qoder 优先使用 `.qoder/skills/speckit-{stage}/SKILL.md`（`/speckit-{stage}`），对应阶段缺失时回退到 `.qoder/commands/speckit.{stage}.md`（`/speckit.{stage}`）。
 
 `upgrade` 用于在拉取新版 `speckit-pipeline` 后，把已经安装过 pipeline 的目标项目刷新到最新共享 core 和 wrapper 模板。它适合升级既有安装，不用于新增工具 integration。
 
 `upgrade` 会刷新 `.specify/pipeline/*` 和已经存在的 wrapper。它不会为未安装的工具新增 wrapper，也不会安装某个工具的官方 Spec Kit 阶段产物。默认情况下，如果目标文件有本地修改，新的版本会写到 `<file>.new`，不会直接覆盖；只有带 `--force` 时才会覆盖共享 core 和 wrapper。feature state/log 不会被删除。
 
-`uninstall` 只移除指定工具的 wrapper，不删除共享 pipeline 文件，也不删除 feature state/log。
+`uninstall` 会保留仍有其他工具使用的共享入口，不删除共享 pipeline 文件，也不删除 feature state/log。
