@@ -52,7 +52,7 @@ add_codex_artifacts "$p"
 "$CLI" install --tool codex --project "$p" >"$TMP_ROOT/output"
 assert_file "$p/.agents/skills/speckit-pipeline/SKILL.md"
 assert_file "$p/.specify/pipeline/pipeline.md"
-assert_contains "$p/.specify/pipeline/config.json" '"version": "0.5.1"'
+assert_contains "$p/.specify/pipeline/config.json" '"version": "0.5.2"'
 "$CLI" doctor --project "$p" >"$TMP_ROOT/output"
 
 ui="$p/.agents/skills/speckit-pipeline/agents/openai.yaml"
@@ -152,9 +152,9 @@ printf '{"version":"0.3.0"}\n' > "$core/config.json"
 expect_conflict "$CLI" upgrade --project "$p"
 if "$CLI" doctor --project "$p" >"$TMP_ROOT/output"; then fail "pending upgrade passed"; fi
 assert_contains "$TMP_ROOT/output" "config.json.new"
-assert_contains "$core/config.json.new" '"version": "0.5.1"'
+assert_contains "$core/config.json.new" '"version": "0.5.2"'
 "$CLI" upgrade --project "$p" --force >"$TMP_ROOT/output"
-assert_contains "$core/config.json" '"version": "0.5.1"'
+assert_contains "$core/config.json" '"version": "0.5.2"'
 assert_contains "$core/state-schema.json" '"const": "0.5.0"'
 for doc in pipeline.md handoff.md; do
   assert_contains "$core/$doc" '.specify/feature.json'
@@ -247,7 +247,7 @@ assert_file "$p/specs/001-demo/.speckit-pipeline-state.json"
 assert_file "$p/specs/001-demo/.speckit-pipeline-log.md"
 
 "$CLI" --help >"$TMP_ROOT/output"
-assert_contains "$TMP_ROOT/output" "speckit-pipeline 0.5.1"
+assert_contains "$TMP_ROOT/output" "speckit-pipeline 0.5.2"
 
 p="$TMP_ROOT/piped-install"
 mkdir -p "$p/bin" "$p/fakebin"

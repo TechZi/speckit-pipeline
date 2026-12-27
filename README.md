@@ -57,7 +57,7 @@ It does not run `specify init`, `specify integration switch`, or mutate `.specif
 
 ## Install
 
-v0.5.1 uses Bash and Python 3.9+ and supports macOS/Linux.
+v0.5.2 uses Bash and Python 3.9+ and supports macOS/Linux.
 
 Choose one host. Use Spec Kit integration `codex` for Codex, `qodercli` for Qoder or `agy` for Antigravity. Use `--tool agy` (alias `antigravity`) for Antigravity. Codex and Antigravity share one .agents entry. Keep one official set of skills in that directory. Avoid forcing a second official integration into it. The pipeline reads the files directly when command syntax differs and maps command references in memory.
 
@@ -79,7 +79,7 @@ curl -fsSL https://raw.githubusercontent.com/TechZi/speckit-pipeline/main/instal
 To install from a specific branch or tag, set `SPECKIT_PIPELINE_REF`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/TechZi/speckit-pipeline/main/install.sh | SPECKIT_PIPELINE_REF=v0.5.1 bash -s -- --tool codex --project /path/to/project
+curl -fsSL https://raw.githubusercontent.com/TechZi/speckit-pipeline/main/install.sh | SPECKIT_PIPELINE_REF=v0.5.2 bash -s -- --tool codex --project /path/to/project
 ```
 
 `--project` defaults to the current directory.
@@ -176,7 +176,7 @@ Review the generated code and tests, then run `python3 -B test/accept-host.py HO
 
 ## State and Handoff
 
-Use `SPECIFY_FEATURE_DIRECTORY` when set. Otherwise read `feature_directory` from `.specify/feature.json` relative to the project root. Older projects can use `specs/<feature>` when the feature is clear. Pipeline v0.5.1 migrates older state to `0.5.0` on resume and keeps these files beside `spec.md`.
+Use `SPECIFY_FEATURE_DIRECTORY` when set. Otherwise read `feature_directory` from `.specify/feature.json` relative to the project root. Older projects can use `specs/<feature>` when the feature is clear. Pipeline v0.5.2 migrates older state to `0.5.0` on resume and keeps these files beside `spec.md`.
 
 ```text
 <feature_directory>/.speckit-pipeline-state.json
@@ -311,7 +311,7 @@ Codex 与 Antigravity 共享项目入口，显示名称统一为 **Spec Kit Pipe
 
 同时使用全局和项目安装时，先升级项目入口，再从独立源码目录运行 `python3 bin/install-global.py /项目路径1 /项目路径2`。安装器将旧全局包备份到技能目录之外，并通过 Codex app-server 在个人设置中仅隐藏指定项目的重复入口。全局入口优先读取当前项目的执行规则。Antigravity 仍读取项目文件。仅安装项目时不会修改个人设置。移除全局包后，请在 Codex 中重新启用这些项目路径。
 
-v0.5.1 使用 Bash 和 Python 3.9+，支持 macOS/Linux。
+v0.5.2 使用 Bash 和 Python 3.9+，支持 macOS/Linux。
 
 ```bash
 ./bin/speckit-pipeline install --tool all --project /path/to/project

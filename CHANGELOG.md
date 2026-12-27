@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog, and repository releases follow Semantic Versioning.
 
+## [0.5.2] - 2026-12-28
+
+- Allow Codex to invoke Spec Kit Pipeline implicitly.
+- Require hosts to display the complete Analyze report before checking post-analysis hooks or recording an outcome, including blocked runs.
+- Reject blank or bare `OK` analysis notes regardless of case or surrounding whitespace. Return to Analyze on resume when the note is missing or invalid.
+- Add delivery regression tests for analysis reuse, invalid notes and changed task constraints across Codex, Qoder and Antigravity. The state schema remains at 0.5.0.
+
 ## [0.5.1] - 2026-12-26
 
 - Package host wrappers as non-discoverable templates and install matching Spec Kit Pipeline metadata for the shared Codex and Antigravity entry.
