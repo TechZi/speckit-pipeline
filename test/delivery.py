@@ -61,9 +61,21 @@ def delivery(root, host, integration):
     run("resume", host)
     stage("analyze", "passed", "no approval yet", success=False)
     run("resolve", "fixture review completed")
+    stage("analyze", "passed", " OK ", success=False)
     findings = "FR-1 -> User.name -> T001 -> test_name.py"
     stage("analyze", "passed", findings)
-    assert state()["nextStage"] == "implement"
+    run("resume", host)
+    assert state()["nextStage"] == "implement" and state()["analysis"] == findings
+    write(state_file, json.dumps(dict(state(), analysis="ok")))
+    run("resume", host)
+    assert state()["nextStage"] == "analyze"
+    stage("analyze", "passed", findings)
+    original = tasks.read_text()
+    write(tasks, original.rstrip() + " (changed constraint)")
+    run("resume", host)
+    assert state()["nextStage"] == "analyze"
+    tasks.write_text(original)
+    stage("analyze", "passed", findings)
     stage("implement", success=False)
     write(tasks, "- [x] T001 Implement User.name (data-model.md)")
     source = root / "name_check.py"

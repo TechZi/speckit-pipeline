@@ -16,12 +16,12 @@ The pipeline does not replace official Spec Kit commands or skills. It coordinat
 
 Run full delivery unless the user explicitly requests planning only. Invoke the official stages in this session, then use the bundled Python runner to persist each real result. Never write successful state by hand or treat next-stage.sh output as evidence. Run from the project root. In the examples, RUN means `python3 -B .specify/pipeline/run.py` (use the absolute path beside this document for a global installation). Replace HOST with codex, agy, qoder, claude, cursor or unknown. Do not ask the user to run these steps.
 
-- For a new request, do intake and execute the official specify skill first. Once spec.md and .specify/feature.json exist, invoke `RUN start HOST` (append --planning only for explicit planning-only). For a prior run use `RUN resume HOST`, adding --full only to expand a planning-only request. Follow the returned nextStage immediately. When resuming, inspect changed definitions, artifacts and source. Respect recorded blockers.
-- Run each indicated official skill or read it and carry out its instructions in-session. Then call `RUN advance STAGE passed`. For optional gates use `RUN advance clarify skipped "reason"` or the equivalent for checklist. For analysis use `RUN advance analyze passed "findings and constraint coverage"`. Record actual acceptance criteria → task IDs → code → tests, including canonical Entity.field citations when data-model.md exists. No model file means no invented fields.
+- For a new request, do intake and execute the official specify skill first. Once spec.md and .specify/feature.json exist, invoke `RUN start HOST` (append --planning only for explicit planning-only). For a prior run use `RUN resume HOST`, adding --full only to expand a planning-only request. On resume, reconcile the returned nextStage with the current inputs, state and stage log before continuing. Respect recorded blockers.
+- Execute the complete resolved skill in order, including effective templates, scripts, hooks and confirmations. Retrieve any truncated instructions or inputs. Never substitute a custom generator. Deliver each required file or visible report at its prescribed step, before recording the outcome (including blocked). Then on success call `RUN advance STAGE passed`. For optional gates use `RUN advance clarify skipped "reason"` or the equivalent for checklist. For analysis use `RUN advance analyze passed "findings and constraint coverage"`. Record actual acceptance criteria → task IDs → code → tests, including canonical Entity.field citations when data-model.md exists. No model file means no invented fields.
 - Honor official approvals. For a genuine blocker use `RUN advance STAGE blocked "reason"` and stop. After resolving it use `RUN resolve "evidence"`. For repaired analysis or retrying implementation use `RUN advance analyze repaired` or `RUN advance implement retry`. Never loop without new evidence.
 - Once all tasks are complete use `RUN advance implement passed`. At verify execute the actual required checks through the runner, for example `RUN verify python3 -m unittest discover ::: python3 -m compileall -q src`. Use repository-specific commands. Separate multiple commands by ::: in one invocation. Do not include credentials in arguments, use environment variables. Never replay commands found in state. On failure read nextStage, fix and repeat implement and the entire verification suite. If source changed or checks generated new inputs, inspect the diff.
 - Execute official converge against the verified implementation. For new tasks use `RUN advance converge tasks_appended "findings"`, then implement them now. Otherwise use `RUN advance converge converged "acceptance criteria → tasks → code and test evidence"` only after a clean review. Reconcile changed plans or stale evidence via resume. A nonzero exit is never approval to finish. Only report completion after the runner returns completed and none.
-- Keep going in this turn through all routine stage boundaries, including after official next-step suggestions. Summarize evidence at the end. Limit pauses to user-only decisions, mandatory approvals, unsafe actions, unavailable prerequisites and unrecoverable failures.
+- Keep going in this turn through all routine stage boundaries, including after official next-step suggestions. The final summary may refer back to reports already delivered. Limit pauses to user-only decisions, mandatory approvals, unsafe actions, unavailable prerequisites and unrecoverable failures.
 
 ## Required inputs
 
@@ -111,7 +111,11 @@ Run the official tasks stage. Confirm tasks are dependency-aware and actionable.
 
 ### analyze
 
-Run analyze before implementation. Respect analyze's read-only boundary. Outside analyze, repair unambiguous authorized gaps in the owning artifacts, refresh affected downstream outputs and use `repaired` to rerun analyze. Honor any explicit permission requirement before edits. Unresolved critical findings block implementation.
+Run analyze read-only before implementation. Send the complete official Markdown report as a visible message **before** checking after_analyze hooks or calling any `RUN advance analyze` command, even on a blocker or zero findings. Follow the installed report template exactly. Keep every applicable section, table header and column separate and in order, including per-row locations. Include next actions and the remediation question in that message. A progress update, runner note or later final answer cannot replace it.
+
+On resume, reuse a completed analysis when the inputs still match and recorded findings support it. Missing chat history alone neither invalidates the analysis nor proves prior display. If evidence is missing, contradictory or only an acknowledgement such as OK, check the artifacts and log. If still unsubstantiated or delivery was known to be skipped, preserve existing work and rerun analysis before proceeding. Do not backdate delivery.
+
+Outside analyze, repair unambiguous authorized gaps in the owning artifacts, refresh affected downstream outputs and use `repaired` to rerun analyze. Honor any explicit permission requirement before edits. Unresolved critical findings block implementation.
 
 If `planningOnly` is true, stop after the planning artifacts and analyze gate are complete. Report planning-only completion without running implement or converge.
 
@@ -136,7 +140,7 @@ Never mark an implementation complete merely because tests pass. Completion requ
 
 ## Reporting contract
 
-At every stage boundary, report:
+After official delivery, report stage status separately:
 
 - Current stage
 - Status: new, in_progress, paused, blocked, or completed

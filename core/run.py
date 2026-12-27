@@ -126,6 +126,11 @@ def check_schema(value, rule, name="state"):
         check_schema(value, rule["then"], name)
 
 
+def has_analysis_note(note):
+    # A bare acknowledgement cannot support resume. Report review stays with the host.
+    return isinstance(note, str) and note.strip().casefold() not in ("", "ok")
+
+
 def route(stage, outcome, planning):
     result = subprocess.run(["bash", str(CORE / "next-stage.sh"), stage, outcome,
                              "planning" if planning else "full"], capture_output=True, text=True)
@@ -234,6 +239,7 @@ class Run:
                 return
             rows = self.inputs("analyze")
             if (prior != current or s.get("analyzed") != self.plans()
+                    or not has_analysis_note(s.get("analysis"))
                     or not {"specify", "plan", "tasks", "analyze"} <= set(s["completedStages"])):
                 stage = next((gate for gate in ("specify", "plan", "tasks")
                               if gate not in s["completedStages"]), "analyze")
@@ -265,7 +271,7 @@ class Run:
         nxt = route(stage, result, s["planningOnly"])
         rows = self.inputs(stage)
         if stage == "analyze" and result == "passed":
-            require(note.strip(), "record analysis and constraint findings")
+            require(has_analysis_note(note), "record analysis and constraint findings")
             for gate in ("specify", "plan", "tasks"):
                 require(gate in s["completedStages"], f"missing prior gate: {gate}")
             s.update(analyzed=self.plans(), analysis=note)
