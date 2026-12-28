@@ -1,4 +1,4 @@
-# Speckit Pipeline Core v0.6.1-rc.3
+# Speckit Pipeline Core v0.6.1
 
 Run the entire feature in the current host (Codex, Qoder, Antigravity, Claude Code or Cursor). A switch of tool or a second user prompt is never a routine step.
 
