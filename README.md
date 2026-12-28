@@ -57,7 +57,9 @@ It does not run `specify init`, `specify integration switch`, or mutate `.specif
 
 ## Install
 
-Unreleased 0.6.1-rc.3 pairs with Auto-Pilot B7.5. Use this checkout in a disposable project and run its doctor before starting. GitHub examples below are for stable releases only.
+**B7.13 trial bundle only.** Pair speckit-pipeline 0.6.1-rc.3 (e1debae) with Auto-Pilot B7.11 (db8cb72). Use the local archive in a disposable project. Run `bin/speckit-pipeline doctor --project "$PROJECT"` from this checkout before starting or resuming. GitHub examples below apply to stable releases only.
+
+Keep existing runs on their original pair. No state migration is included. Standalone verification can omit reports. New Auto-Pilot acceptance requires a fresh `--report PATH` per command, plus `--target EVENT` for re-verification. The pair requires Python 3.11+ with sqlite3. Before switching, stop writes and back up both tools, the working tree, index, Git common directory, feature state and reports. Resolve pending changes first. Restore matching tools and state together in isolation before resuming.
 
 This candidate uses Bash and Python 3.9+ and supports macOS/Linux.
 
@@ -313,7 +315,9 @@ Codex 与 Antigravity 共享项目入口，显示名称统一为 **Spec Kit Pipe
 
 同时使用全局和项目安装时，先升级项目入口，再从独立源码目录运行 `python3 bin/install-global.py /项目路径1 /项目路径2`。安装器将旧全局包备份到技能目录之外，并通过 Codex app-server 在个人设置中仅隐藏指定项目的重复入口。全局入口优先读取当前项目的执行规则。Antigravity 仍读取项目文件。仅安装项目时不会修改个人设置。移除全局包后，请在 Codex 中重新启用这些项目路径。
 
-未发布候选 0.6.1-rc.3 配套 Auto-Pilot B7.5。仅使用本地候选副本和临时项目，开始前运行同一副本的 doctor。下方 GitHub 示例仅适用于稳定版。
+**B7.13 隔离试用批次，未正式发布。** speckit-pipeline 0.6.1-rc.3（e1debae）配套 Auto-Pilot B7.11（db8cb72）。使用本地归档和临时项目，开始或恢复前从本目录运行 `bin/speckit-pipeline doctor --project "$PROJECT"`。下方 GitHub 示例仅适用于稳定版。
+
+旧运行保留原组合，本批次不迁移状态。独立验证可省略报告。Auto-Pilot 新接收要求每条命令使用新的 `--report PATH`，复验另带 `--target EVENT`。配套使用需要含 sqlite3 的 Python 3.11+。切换前停写、核对未决操作，备份两套工具、工作区、索引、Git 公共目录、功能状态和测试报告。回退时在隔离副本恢复相互匹配的工具与状态，复核后再继续。
 
 本候选使用 Bash 和 Python 3.9+，支持 macOS/Linux。
 
