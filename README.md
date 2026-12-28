@@ -57,11 +57,11 @@ It does not run `specify init`, `specify integration switch`, or mutate `.specif
 
 ## Install
 
-**R1 candidate, not published.** Use the local v0.6.1 archive or checkout. Pipeline can run independently. For joint use, install Auto-Pilot v0.6.1 separately. Run `bin/speckit-pipeline doctor --project "$PROJECT"` from this checkout before starting or resuming.
+Use the [v0.6.1 release archive](https://github.com/TechZi/speckit-pipeline/releases/tag/v0.6.1) or matching checkout. Pipeline can run independently. For joint use, install Auto-Pilot v0.6.1 separately. Run `bin/speckit-pipeline doctor --project "$PROJECT"` from this checkout before starting or resuming.
 
 Keep existing runs on their original pair. No state migration is included. Standalone verification can omit reports. New Auto-Pilot acceptance requires a fresh `--report PATH` per command, plus `--target EVENT` for re-verification. The pair requires Python 3.11+ with sqlite3. Before switching, stop writes and back up both tools, the working tree, index, Git common directory, feature state and reports. Resolve pending changes first. Restore matching tools and state together in isolation before resuming.
 
-This candidate uses Bash and Python 3.9+ and supports macOS/Linux.
+This release uses Bash and Python 3.9+ and supports macOS/Linux.
 
 Choose one host. Use Spec Kit integration `codex` for Codex, `qodercli` for Qoder or `agy` for Antigravity. Use `--tool agy` (alias `antigravity`) for Antigravity. Codex and Antigravity share one .agents entry. Keep one official set of skills in that directory. Avoid forcing a second official integration into it. The pipeline reads the files directly when command syntax differs and maps command references in memory.
 
@@ -74,7 +74,7 @@ Choose the matching command from this checkout.
 ./bin/speckit-pipeline install --tool all --project /path/to/project
 ```
 
-Do not use the main branch installer for this candidate. Check the local CLI with `bin/speckit-pipeline --version`.
+Use the tagged archive for a reproducible installation. Check the local CLI with `bin/speckit-pipeline --version`.
 
 `--project` defaults to the current directory.
 
@@ -170,7 +170,7 @@ Review the generated code and tests, then run `python3 -B test/accept-host.py HO
 
 ## State and Handoff
 
-Use `SPECIFY_FEATURE_DIRECTORY` when set. Otherwise read `feature_directory` from `.specify/feature.json` relative to the project root. Older projects can use `specs/<feature>` when the feature is clear. The candidate uses state schema `0.6.0`. Keep active projects on their original runner, including 0.5.x and previous 0.6.0 candidates. Files are kept beside `spec.md`.
+Use `SPECIFY_FEATURE_DIRECTORY` when set. Otherwise read `feature_directory` from `.specify/feature.json` relative to the project root. Older projects can use `specs/<feature>` when the feature is clear. This release uses state schema `0.6.0`. Keep active projects on their original runner, including 0.5.x and previous 0.6.0 candidates. Files are kept beside `spec.md`.
 
 ```text
 <feature_directory>/.speckit-pipeline-state.json
@@ -305,11 +305,11 @@ Codex 与 Antigravity 共享项目入口，显示名称统一为 **Spec Kit Pipe
 
 同时使用全局和项目安装时，先升级项目入口，再从独立源码目录运行 `python3 bin/install-global.py /项目路径1 /项目路径2`。安装器将旧全局包备份到技能目录之外，并通过 Codex app-server 在个人设置中仅隐藏指定项目的重复入口。全局入口优先读取当前项目的执行规则。Antigravity 仍读取项目文件。仅安装项目时不会修改个人设置。移除全局包后，请在 Codex 中重新启用这些项目路径。
 
-**v0.6.1 · R1 发布候选，尚未发布。** 使用本地归档或候选源码。可独立使用，联合运行时另装 Auto-Pilot v0.6.1。开始或恢复前从本目录运行 `bin/speckit-pipeline doctor --project "$PROJECT"`。
+从 [v0.6.1 发布页](https://github.com/TechZi/speckit-pipeline/releases/tag/v0.6.1) 下载归档和 SHA256SUMS，或使用同标签源码。可独立使用，联合运行时另装 Auto-Pilot v0.6.1。开始或恢复前从本目录运行 `bin/speckit-pipeline doctor --project "$PROJECT"`。
 
 旧运行保留原组合，本批次不迁移状态。独立验证可省略报告。Auto-Pilot 新接收要求每条命令使用新的 `--report PATH`，复验另带 `--target EVENT`。配套使用需要含 sqlite3 的 Python 3.11+。切换前停写、核对未决操作，备份两套工具、工作区、索引、Git 公共目录、功能状态和测试报告。回退时在隔离副本恢复相互匹配的工具与状态，复核后再继续。
 
-本候选使用 Bash 和 Python 3.9+，支持 macOS/Linux。
+本版本使用 Bash 和 Python 3.9+，支持 macOS/Linux。
 
 ```bash
 ./bin/speckit-pipeline install --tool all --project /path/to/project
@@ -323,7 +323,7 @@ Codex 与 Antigravity 共享项目入口，显示名称统一为 **Spec Kit Pipe
 ./bin/speckit-pipeline install --tool agy --project /path/to/project
 ```
 
-用 `bin/speckit-pipeline --version` 确认本地 CLI 版本。不要用 main 分支安装脚本获取本候选。
+用 `bin/speckit-pipeline --version` 确认本地 CLI 版本。固定版本安装请使用标签对应的归档。
 
 ### 调用方式
 
@@ -421,7 +421,7 @@ flowchart TD
 
 ### 状态与交接
 
-优先使用 `SPECIFY_FEATURE_DIRECTORY`，未设置时以项目根目录为基准读取 `.specify/feature.json` 中的 `feature_directory`。旧项目缺少该字段且功能明确时，沿用 `specs/<feature>`。本候选的状态格式仍为 `0.6.0`。已有项目继续使用原配套版本，包括 0.5.x 和此前的 0.6.0 候选。以下文件与 `spec.md` 同目录。
+优先使用 `SPECIFY_FEATURE_DIRECTORY`，未设置时以项目根目录为基准读取 `.specify/feature.json` 中的 `feature_directory`。旧项目缺少该字段且功能明确时，沿用 `specs/<feature>`。本版本的状态格式仍为 `0.6.0`。已有项目继续使用原配套版本，包括 0.5.x 和此前的 0.6.0 候选。以下文件与 `spec.md` 同目录。
 
 ```text
 <feature_directory>/.speckit-pipeline-state.json
