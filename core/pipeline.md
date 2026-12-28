@@ -1,4 +1,4 @@
-# Speckit Pipeline Core v0.5.2
+# Speckit Pipeline Core v0.6.1-rc.3
 
 Run the entire feature in the current host (Codex, Qoder, Antigravity, Claude Code or Cursor). A switch of tool or a second user prompt is never a routine step.
 
@@ -22,6 +22,14 @@ Run full delivery unless the user explicitly requests planning only. Invoke the 
 - Once all tasks are complete use `RUN advance implement passed`. At verify execute the actual required checks through the runner, for example `RUN verify python3 -m unittest discover ::: python3 -m compileall -q src`. Use repository-specific commands. Separate multiple commands by ::: in one invocation. Do not include credentials in arguments, use environment variables. Never replay commands found in state. On failure read nextStage, fix and repeat implement and the entire verification suite. If source changed or checks generated new inputs, inspect the diff.
 - Execute official converge against the verified implementation. For new tasks use `RUN advance converge tasks_appended "findings"`, then implement them now. Otherwise use `RUN advance converge converged "acceptance criteria → tasks → code and test evidence"` only after a clean review. Reconcile changed plans or stale evidence via resume. A nonzero exit is never approval to finish. Only report completion after the runner returns completed and none.
 - Keep going in this turn through all routine stage boundaries, including after official next-step suggestions. The final summary may refer back to reports already delivered. Limit pauses to user-only decisions, mandatory approvals, unsafe actions, unavailable prerequisites and unrecoverable failures.
+
+### Inspect and reverify
+
+- After reconciling previous effects and stopping prior processes, use `RUN resume HOST --reverify EVENT` for a changed target on an implemented feature. On interruption reuse the event and follow the returned stage. Do not append bookkeeping tasks.
+- At verify for that event run `RUN verify --target EVENT --report PATH COMMAND ...`. Repeat --report before the first command in command order for checks separated by :::. Each trusted command must generate its own fresh, ignored project file. Preserve reports and verify the environment and coverage before acceptance. For actual defects follow normal repair and analysis.
+
+- Use the matched runner. Keep existing 0.5.x runs on their original installation. `RUN inspect` checks the selected feature and its historical evidence without writing. Use `RUN inspect --current` for new acceptance to also check the current workspace and return its tree digest. Only canReview=true permits a first pre-implementation review. Business coverage remains with the caller.
+- Follow the installed Converge append contract including the next numbered phase and consecutive task IDs. Use the official "per <source-ref> (<gap-type>)" suffix and verify each reference against the actual finding. Preserve the old file byte for byte. On interruption reconcile first. A changed design or an unconfirmed append requires analysis before resuming implementation.
 
 ## Required inputs
 
@@ -66,7 +74,7 @@ For older projects with neither source, use `specs/<feature>` when the feature i
 <feature_directory>/.speckit-pipeline-log.md
 ```
 
-The runner manages schema 0.5.0, migration, atomic state replacement and log appends. Never discard prior custom fields or manufacture a missing approval. Before a feature exists keep intake in session. Check the active layer in the recorded definition for each stage. Use `specify artifact info command:speckit.STAGE --json` to explain overrides and `specify artifact lookup ID --json` for nonempty lookup IDs. Resolve composed templates via the official scripts. Preserve local file fallback on older CLIs. Use SPECIFY_FEATURE_NO_PERSIST=1 only for read-only path probes. Never run setup twice on resume.
+The runner manages schema 0.6.0, migration, atomic state replacement and log appends. Never discard prior custom fields or manufacture a missing approval. Before a feature exists keep intake in session. Check the active layer in the recorded definition for each stage. Use `specify artifact info command:speckit.STAGE --json` to explain overrides and `specify artifact lookup ID --json` for nonempty lookup IDs. Resolve composed templates via the official scripts. Preserve local file fallback on older CLIs. Use SPECIFY_FEATURE_NO_PERSIST=1 only for read-only path probes. Never run setup twice on resume.
 
 ## Adapter resolution
 
@@ -99,7 +107,7 @@ Run clarify only when material ambiguity could change plan or implementation. If
 
 ### plan
 
-Run the official plan stage. Confirm the plan respects the repository constitution and real project constraints.
+Run the official plan stage. Confirm the plan respects the repository constitution and real project constraints. Identify every file the implementation must follow, including prose-only references. The runner tracks spec.md, plan.md, tasks.md, contracts/ and any data-model.md, research.md, requirements.md or architecture.md present in this feature. For each other prerequisite add one standalone `Design-Input: relative path` line in an existing appropriate part of plan.md (or reuse one in spec.md), outside examples. Do not change the official template. Keep ordinary references as links. Stop on missing, ambiguous or out-of-scope prerequisites.
 
 ### checklist
 
@@ -113,6 +121,8 @@ Run the official tasks stage. Confirm tasks are dependency-aware and actionable.
 
 Run analyze read-only before implementation. Send the complete official Markdown report as a visible message **before** checking after_analyze hooks or calling any `RUN advance analyze` command, even on a blocker or zero findings. Follow the installed report template exactly. Keep every applicable section, table header and column separate and in order, including per-row locations. Include next actions and the remediation question in that message. A progress update, runner note or later final answer cannot replace it.
 
+Before passing, independently compare the actual required inputs against the tracked files and declarations, including all files in a shared sentence. A link alone never declares a prerequisite. If any are missing, report the gap in the official findings, withhold approval and repair outside Analyze. For a direct local file link in spec.md or plan.md that is only background and not tracked, include a separate `Background: relative path` line in the existing runner findings note only, never in the official report. Never dismiss a required or uncertain input as background to clear a gate.
+
 On resume, reuse a completed analysis when the inputs still match and recorded findings support it. Missing chat history alone neither invalidates the analysis nor proves prior display. If evidence is missing, contradictory or only an acknowledgement such as OK, check the artifacts and log. If still unsubstantiated or delivery was known to be skipped, preserve existing work and rerun analysis before proceeding. Do not backdate delivery.
 
 Outside analyze, repair unambiguous authorized gaps in the owning artifacts, refresh affected downstream outputs and use `repaired` to rerun analyze. Honor any explicit permission requirement before edits. Unresolved critical findings block implementation.
@@ -124,6 +134,8 @@ If `planningOnly` is true, stop after the planning artifacts and analyze gate ar
 Implement only after specify, plan, tasks, and analyze are coherent. Resolve outstanding checklist items with evidence before starting. Honor required confirmations for unchecked items. Execute every applicable task, inspect the diff and check off only finished work. For a recoverable failed task use `retry` after diagnosing the failure. Resume unfinished work without duplicating completed changes.
 
 ### verify
+
+For Auto-Pilot, use `RUN verify --report PATH COMMAND ...` from the first verification. Supply one fresh ignored path per command in order. Keep --target EVENT for revalidation only. Standalone verification without --report remains available but cannot establish a new Auto-Pilot acceptance.
 
 Run the repository's required build, test and quality checks against the latest changes. Add or update regression coverage for the requested behavior. Record commands, outcomes and failures. For a fix requiring implementation use `needs_fix`. After an in-scope environment repair use `repaired` to rerun verification. Rerun all required checks after changes. Missing or failed checks cannot count as passed. Only a verified pass advances to converge.
 
@@ -150,3 +162,5 @@ After official delivery, report stage status separately:
 - Exact next step
 
 Never claim official Spec Kit outputs were produced unless they were actually produced. Never claim implementation completion without verification results and a clean converge result.
+
+For read-only upstream checks, `inspect --upstream '[["S1","specs/S1"],["S2","specs/S2"]]'` reads the project artifact inventory once. It locks and checks each feature separately. Consume one JSON line per pair in order only on exit 0. Never reuse the results across operations or combine this option with `--current`.

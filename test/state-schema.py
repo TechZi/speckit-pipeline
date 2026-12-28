@@ -9,7 +9,7 @@ Draft202012Validator.check_schema(schema)
 validator = Draft202012Validator(schema)
 for host in ("codex", "qoder", "agy", "claude", "cursor"):
     state = dict(
-        schemaVersion="0.5.0", feature="demo", currentStage="verify",
+        schemaVersion="0.6.0", feature="demo", currentStage="verify",
         completedStages=["specify", "plan", "tasks", "analyze", "implement"],
         nextStage="verify", status="in_progress", planningOnly=False,
         lastTool=host, lastUpdated="2026-12-26", artifacts={}, assumptions=[],

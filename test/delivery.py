@@ -55,7 +55,10 @@ def delivery(root, host, integration):
     stage("plan")
     stage("checklist", "skipped", "small local feature")
     tasks = feature / "tasks.md"
-    write(tasks, "- [ ] T001 Implement User.name (data-model.md)")
+    write(tasks, "## Phase 1: Implementation\n~~~md\n## Phase 99: Example\n~~~\n- [ ] T001 Implement User.name (data-model.md)")
+    contract = feature / "contracts" / "public.json"
+    contract.parent.mkdir()
+    write(contract, "{}")
     stage("tasks")
     stage("analyze", "blocked", "review required")
     run("resume", host)
@@ -63,10 +66,49 @@ def delivery(root, host, integration):
     run("resolve", "fixture review completed")
     stage("analyze", "passed", " OK ", success=False)
     findings = "FR-1 -> User.name -> T001 -> test_name.py"
+    plan = feature / "plan.md"
+    write(plan, "Design-Input: ../shared.yaml")
+    write(feature.parent / "shared.yaml", "{}")
+    stage("analyze", "passed", findings, success=False)
+    body = ("# Pure Python function with unittest\n"
+            "This feature MUST implement [Required contract](schema.proto) and [limits](API contract.yaml).\n"
+            "Context [notes](missing.md)\n~~~md\nDesign-Input: example.yaml\n~~~")
+    write(plan, body)
+    findings += "\nBackground: missing.md"
+    dependencies = ("API contract.yaml", "schema.proto")
+    for name in dependencies:
+        write(feature / name, "v1")
+    before = state_file.read_bytes()
+    stage("analyze", "passed", findings, success=False)
+    write(plan, body + "\nDesign-Input: schema.proto")
+    stage("analyze", "passed", findings, success=False)
+    write(plan, body + "\n    Design-Input: schema.proto\n\tDesign-Input: API contract.yaml")
+    stage("analyze", "passed", "ordinary note without classification", success=False)
+    stage("analyze", "passed", "OK\nBackground: missing.md", success=False)
+    assert state_file.read_bytes() == before
+    stage("analyze", "passed", findings)
+    assert not {"example.yaml", "missing.md"} & state()["analyzed"].keys()
+    write(feature / "schema.proto", "v2")
+    run("resume", host)
+    assert state()["nextStage"] == "analyze"
+    write(feature / "schema.proto", "v1")
     stage("analyze", "passed", findings)
     run("resume", host)
     assert state()["nextStage"] == "implement" and state()["analysis"] == findings
     write(state_file, json.dumps(dict(state(), analysis="ok")))
+    run("resume", host)
+    assert state()["nextStage"] == "analyze"
+    stage("analyze", "passed", findings)
+    before = state_file.read_bytes()
+    assert json.loads(run("inspect"))["stage"] == "implement"
+    run("inspect", "--current", success=False)
+    for name in dependencies:
+        write(feature / name, "v2")
+        run("inspect", success=False)
+        write(feature / name, "v1")
+    assert state_file.read_bytes() == before
+    write(contract, '{"limit":50}')
+    run("inspect", success=False)
     run("resume", host)
     assert state()["nextStage"] == "analyze"
     stage("analyze", "passed", findings)
@@ -77,7 +119,7 @@ def delivery(root, host, integration):
     tasks.write_text(original)
     stage("analyze", "passed", findings)
     stage("implement", success=False)
-    write(tasks, "- [x] T001 Implement User.name (data-model.md)")
+    tasks.write_text(original.replace("[ ]", "[x]"))
     source = root / "name_check.py"
     write(source, "def valid_name(value): return True")
     write(root / "test_name.py", """import unittest
@@ -102,8 +144,32 @@ class TestName(unittest.TestCase):
     stage("implement")
     run(*verify)
     assert len(state()["evidence"][-1]["commands"]) == 2
-    write(tasks, tasks.read_text().rstrip() + "\n- [ ] T002 Reject None")
+    original = tasks.read_bytes()
+    tasks.write_bytes(original + b"\n- [ ] T099 arbitrary\n")
+    stage("converge", "tasks_appended", "no phase", success=False)
+    tasks.write_bytes(original + b"\n## Phase 2: Convergence\n\n- [ ] T099 Reject None per FR-1 (partial)\n")
+    stage("converge", "tasks_appended", "wrong id", success=False)
+    tasks.write_bytes(original + b"\n## Phase 2: Convergence\n\n- [ ] T002 Reject None per FR-1 (partial)\n")
     stage("converge", "converged", "false positive", success=False)
+    appended = tasks.read_bytes()
+    tasks.write_bytes(appended.replace(b"Phase 2: Convergence", b"Phase 4: Convergence"))
+    stage("converge", "tasks_appended", "wrong phase", success=False)
+    tasks.write_bytes(appended.replace(b" per FR-1 (partial)", b""))
+    stage("converge", "tasks_appended", "missing source", success=False)
+    tasks.write_bytes(appended.replace(b"Reject None per FR-1", b"per X"))
+    stage("converge", "tasks_appended", "no task description", success=False)
+    for invalid in (b"Update parser to validate input (partial)", b"Reject None per FR-1 (whatever)",
+                    b"Reject None per (missing)", "Reject None per FR-1 (partial）".encode()):
+        tasks.write_bytes(appended.replace(b"Reject None per FR-1 (partial)", invalid))
+        stage("converge", "tasks_appended", "invalid reference or gap", success=False)
+    tasks.write_bytes(b"# changed heading\n" + appended)
+    stage("converge", "tasks_appended", "rewritten prefix", success=False)
+    tasks.write_bytes(appended + b"\n## Dependency change")
+    stage("converge", "tasks_appended", "new dependency", success=False)
+    tasks.write_bytes(appended)
+    write(contract, "{}")
+    stage("converge", "tasks_appended", "changed contract", success=False)
+    write(contract, '{"limit":50}')
     stage("converge", "tasks_appended", "missing None handling")
     assert state()["nextStage"] == "implement"
     write(source, "def valid_name(value): return isinstance(value, str) and 1 <= len(value) <= 50")
@@ -119,7 +185,9 @@ class TestNone(unittest.TestCase):
     run("resume", host)
     assert state()["nextStage"] == "verify"
     run(*verify)
+    clean = tasks.read_bytes()
     stage("converge", "converged", "T001 bounds and T002 None tests passed")
+    assert tasks.read_bytes() == clean
     done = state()
     assert done["lastTool"] == host and done["status"] == "completed"
     assert done["delivery"]["tasks"] == ["T001", "T002"]
@@ -127,6 +195,11 @@ class TestNone(unittest.TestCase):
     assert done["verificationStatus"] == "passed"
     run("resume", host)
     assert state()["nextStage"] == "none"
+    write(state_file, json.dumps(dict(done, schemaVersion="0.5.0")))
+    before = state_file.read_bytes()
+    run("resume", host, success=False)
+    run("inspect", success=False)
+    assert state_file.read_bytes() == before
     write(state_file, json.dumps(dict(done, verificationStatus="failed")))
     run("resume", host)
     assert state()["nextStage"] == "verify"
@@ -135,7 +208,7 @@ class TestNone(unittest.TestCase):
     run("resume", host)
     assert state()["nextStage"] == "verify" and "delivery" not in state()
     run(*verify)
-    write(tasks, tasks.read_text().rstrip() + "\n- [ ] T003 Reject None")
+    tasks.write_bytes(tasks.read_bytes() + b"\n## Phase 3: Convergence\n\n- [ ] T003 Reject None per FR-1 (partial)\n")
     stage("converge", "tasks_appended", "duplicate gap", success=False)
     assert state()["status"] == "paused"
     old = dict(done, schemaVersion="0.4.0", custom="preserved")
@@ -163,7 +236,7 @@ class TestNone(unittest.TestCase):
     second.mkdir(parents=True)
     ENV["SPECIFY_FEATURE_DIRECTORY"] = "specs/002-planning"
     state_file = second / ".speckit-pipeline-state.json"
-    for name in ("spec.md", "plan.md", "tasks.md"):
+    for name in ("spec.md", "plan.md", "tasks.md", *dependencies):
         write(second / name, (feature / name).read_text())
     run("start", host, "--planning")
     stage("clarify", "skipped", "clear")

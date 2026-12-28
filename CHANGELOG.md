@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog, and repository releases follow Semantic Versioning.
 
+## Unreleased · 0.6.1-rc.3 isolated candidate
+
+- Provide read-only inspect, cover contract files and design dependencies, and restrict direct convergence changes to appended tasks.
+- Allow explicit re-verification of a changed target without rewriting the task list. Keep existing 0.5.x runs on their matching runner.
+- Test with the paired Auto-pilot candidate only. No migration or release is included.
+
 ## [0.5.2] - 2026-12-28
 
 - Allow Codex to invoke Spec Kit Pipeline implicitly.

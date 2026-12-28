@@ -29,9 +29,10 @@ def specify(root, *args):
         return None
 
 
-def feature_dir(root):
+def feature_dir(root, value=None):
     pointer = root / ".specify/feature.json"
-    value = os.getenv("SPECIFY_FEATURE_DIRECTORY")
+    if value is None:
+        value = os.getenv("SPECIFY_FEATURE_DIRECTORY")
     if not value:
         obj = data(pointer) if pointer.exists() else {}
         value = obj.get("feature_directory")
@@ -70,7 +71,11 @@ def metadata(path):
     return text, version.group(1) if version else "unknown"
 
 
-def definition(root, core, host):
+def project_inventory(root):
+    return specify(root, "artifact", "list") if (root / ".specify/integration.json").exists() else None
+
+
+def definition(root, core, host, inventory=...):
     """Keep the effective command layers, plus the actual local fallback inputs."""
     adapters = data(core / "adapters.json")
     adapter = adapters["tools"]["codex" if host == "unknown" else host]
@@ -80,7 +85,8 @@ def definition(root, core, host):
         if path.is_file():
             metadata(path)
             files[str(path.relative_to(root))] = hashlib.sha256(path.read_bytes()).hexdigest()
-    inventory = specify(root, "artifact", "list") if (root / ".specify/integration.json").exists() else None
+    if inventory is ...:
+        inventory = project_inventory(root)
     layers = {}
     for item in inventory if isinstance(inventory, list) else []:
         if item.get("kind") in ("command", "hook", "template", "script"):
@@ -122,7 +128,9 @@ def doctor(root, version, files, hosts):
         if (config.get("version") != version or installed.get("version") != version
                 or schema["properties"]["schemaVersion"] != target["properties"]["schemaVersion"]
                 or not read(core / "pipeline.md").startswith("# Speckit Pipeline Core v" + version + "\n")):
-            errors.append("incompatible: mixed pipeline versions")
+            errors.append(f"incompatible: use the matching Pipeline {version} checkout and rerun doctor")
+        if (core / "run.py").read_bytes() != Path(__file__).with_name("run.py").read_bytes():
+            errors.append(f"incompatible: run.py differs from Pipeline {version}, restore the matching runner")
         if installed != expected:
             errors.append("incompatible: project adapter definitions differ")
     official = (root / ".specify/integration.json").exists()

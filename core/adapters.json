@@ -1,5 +1,5 @@
 {
-  "version": "0.5.2",
+  "version": "0.6.1-rc.3",
   "tools": {
     "codex": {
       "entry": ".agents/skills/speckit-pipeline/SKILL.md",
