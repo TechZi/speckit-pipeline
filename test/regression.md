@@ -1,5 +1,7 @@
 # Pipeline 独立回归
 
+参阅[升级复盘](../docs/speckit-pipeline-upgrade-lessons.md)，了解设计输入、报告绑定与版本混装的排查过程。
+
 从源码根目录运行 `bash test/regression.sh`。使用 Bash、Git、Python 3 标准库和临时目录，无需 Auto-Pilot、Specify、Docker 或业务仓库。退出码为零且末尾出现 `PASS standalone Pipeline (offline)` 表示离线组通过。单独定位某项可运行 `python3 -B test/regression.py Runner.test_reports -v`。
 
 | 入口 | 场景和预期结果 |
